@@ -63,7 +63,7 @@ flowchart LR
 
 **Record Intake** (from Today, widget, or notification action):
 1. Resolve the Hydration Day for `now` (§2.3).
-2. Ensure a Day Record exists for that day, snapshotting the current Daily Goal.
+2. `ensureDayRecord` for that day (see **Goal source** below).
 3. Insert the Intake.
 4. If Progress ≥ goal and it wasn't before → Goal Reached: cancel the pending alarm, post the "Goal reached" notification.
 5. Otherwise → ReminderPlanner reschedules the next Reminder.
@@ -73,9 +73,15 @@ flowchart LR
 
 **Reschedule triggers**: Intake recorded/deleted, Snooze, settings change, `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, app start. Exactly one pending alarm at any time (ADR-0004).
 
+**Goal source (single rule)**: anything that compares Progress to a goal — Today screen, Goal Reached, Streak, History, *and* ReminderPlanner — uses the `goalMl` of the current Hydration Day's Day Record, never the Daily Goal setting directly. Settings supplies only the *default* for a new Day Record.
+- Day Record creation is lazy and shared: whoever first needs today's goal (Record Intake, a reschedule trigger, opening Today) calls `ensureDayRecord(hydrationDay)`, which inserts `goalMl = current Daily Goal` if none exists. So a morning Reminder before any Intake still has a goal.
+- **Editing the Daily Goal** (Settings or "recalculate from profile") writes the setting **and** updates `goalMl` on the *current* Hydration Day's Day Record, then reschedules. Past Day Records are never touched (ADR-0003). If the new goal is ≤ today's Progress, Goal Reached fires immediately.
+
 ### 2.2 Reminder planning
 
 Pure function, unit-tested: `nextReminderAt(now, progress, goal, awakeWindow, mode, settings): Instant?`
+
+Inputs: `goal` = today's Day Record `goalMl` (§2.1 Goal source), **not** the Daily Goal setting; `progress` = sum of today's Intakes; `awakeWindow`, `mode`, interval and default Quick Amount come from Settings. The caller (RecordIntake, receivers) loads these and passes them in; the planner reads no repository.
 
 - **Paced** (default): `remaining = goal − progress`; `sips = ceil(remaining / defaultQuickAmount)`; `gap = (sleepTime − now) / sips`, clamped to **[30 min, 120 min]**. Next = `now + gap`. Null if Goal Reached or past sleep time.
 - **Interval**: next multiple of N minutes (default 60) after `now` inside the Awake Window.
@@ -201,7 +207,7 @@ Daily Goal (with "recalculate from profile"), Body Profile, Awake Window, Remind
 | Layer | Tool | Covers |
 |---|---|---|
 | Unit | JUnit + kotlinx-coroutines-test | ReminderPlanner, HydrationDayResolver, GoalSuggester, StreakCalculator |
-| DAO | Room in-memory | queries, day grouping, goal snapshot |
+| DAO | Room in-memory | queries, day grouping, goal snapshot, `ensureDayRecord` idempotent, goal edit updates only today |
 | UI | Compose UI test | Today record/undo, onboarding flow |
 | Screenshot | Roborazzi | Today + History × light/dark × LTR/RTL |
 | E2E (pre-release) | ARTEMIS journeys on device | notification actions, widget, reboot reschedule |
