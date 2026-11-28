@@ -1,6 +1,6 @@
 # Hydrate — v1 Design
 
-Status: **draft, pending sign-off**. Vocabulary follows [CONTEXT.md](../CONTEXT.md); key decisions are in [docs/adr](adr/).
+Status: **accepted 2026-11-28**. Vocabulary follows [CONTEXT.md](../CONTEXT.md); key decisions are in [docs/adr](adr/).
 
 ## 1. Product scope (v1)
 
