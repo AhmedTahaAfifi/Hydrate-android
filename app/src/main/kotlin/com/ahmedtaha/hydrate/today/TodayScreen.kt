@@ -44,9 +44,9 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,29 +70,45 @@ import com.ahmedtaha.hydrate.core.designsystem.WaterGlass
 import com.ahmedtaha.hydrate.core.designsystem.rememberReducedMotion
 import com.ahmedtaha.hydrate.intake.DayIntakes
 import com.ahmedtaha.hydrate.intake.IntakeEntity
-import com.ahmedtaha.hydrate.intake.IntakeRepository
 import com.ahmedtaha.hydrate.intake.IntakeSource
+import com.ahmedtaha.hydrate.intake.RecordIntake
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
 fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltViewModel()) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbar = remember { SnackbarHostState() }
-  val scope = rememberCoroutineScope()
   val resources = LocalResources.current
+  var celebration by remember { mutableIntStateOf(0) }
 
-  // One snackbar at a time: a new Intake replaces the previous undo (Motion spec #4).
-  fun offerUndo(message: String, onUndo: () -> Unit) {
-    scope.launch {
-      snackbar.currentSnackbarData?.dismiss()
-      val result = snackbar.showSnackbar(message, resources.getString(R.string.undo), duration = SnackbarDuration.Short)
-      if (result == SnackbarResult.ActionPerformed) onUndo()
+  LaunchedEffect(viewModel) {
+    var snackbarJob: Job? = null
+    viewModel.events.collect { event ->
+      when (event) {
+        is TodayEvent.IntakeAdded,
+        is TodayEvent.IntakeRemoved -> {
+          val message =
+            when (event) {
+              is TodayEvent.IntakeAdded -> resources.getString(R.string.intake_added, formatMl(event.amountMl))
+              is TodayEvent.IntakeRemoved -> resources.getString(R.string.intake_removed, formatMl(event.intake.amountMl))
+            }
+          // One snackbar at a time: a new Intake replaces the previous undo (Motion spec #4).
+          snackbarJob?.cancel()
+          snackbarJob = launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(message, resources.getString(R.string.undo), duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.undo(event)
+          }
+        }
+        TodayEvent.GoalReached -> celebration++
+      }
     }
   }
 
@@ -107,19 +123,10 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
     } else {
       TodayContent(
         state = current,
+        celebration = celebration,
         contentPadding = padding,
-        onAdd = { ml ->
-          scope.launch {
-            val id = viewModel.add(ml).await()
-            offerUndo(resources.getString(R.string.intake_added, formatMl(ml))) { viewModel.remove(id) }
-          }
-        },
-        onDelete = { id ->
-          scope.launch {
-            val removed = viewModel.remove(id).await() ?: return@launch
-            offerUndo(resources.getString(R.string.intake_removed, formatMl(removed.amountMl))) { viewModel.restore(removed) }
-          }
-        },
+        onAdd = viewModel::add,
+        onDelete = viewModel::remove,
       )
     }
   }
@@ -129,6 +136,7 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
 @Composable
 internal fun TodayContent(
   state: TodayUiState,
+  celebration: Int,
   onAdd: (Int) -> Unit,
   onDelete: (Long) -> Unit,
   modifier: Modifier = Modifier,
@@ -139,11 +147,10 @@ internal fun TodayContent(
   val reached = today.progressMl >= today.goalMl
   val reduceMotion = rememberReducedMotion()
 
-  // Coral pulse ×3 + strong haptic, only when Goal Reached happens while watching (Motion spec #5).
+  // Coral pulse ×3 + strong haptic on Goal Reached (Motion spec #5).
   val pulse = remember { Animatable(0f) }
-  var wasBelowGoal by remember { mutableStateOf(!reached) }
-  LaunchedEffect(reached) {
-    if (reached && wasBelowGoal) {
+  LaunchedEffect(celebration) {
+    if (celebration > 0) {
       haptic.performHapticFeedback(HapticFeedbackType.LongPress)
       if (!reduceMotion) {
         repeat(3) {
@@ -153,7 +160,6 @@ internal fun TodayContent(
         pulse.snapTo(0f)
       }
     }
-    wasBelowGoal = !reached
   }
 
   var showCustom by rememberSaveable { mutableStateOf(false) }
@@ -291,7 +297,7 @@ private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modi
 @Composable
 private fun CustomAmountSheet(onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
   var text by rememberSaveable { mutableStateOf("") }
-  val amount = text.toIntOrNull()?.takeIf { it in IntakeRepository.VALID_AMOUNT_ML }
+  val amount = text.toIntOrNull()?.takeIf { it in RecordIntake.VALID_AMOUNT_ML }
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
       Text(stringResource(R.string.custom_title), style = MaterialTheme.typography.titleLarge)
@@ -321,5 +327,5 @@ private fun TodayContentPreview() {
     listOf(500, 250, 500).mapIndexed { i, ml ->
       IntakeEntity(id = i + 1L, amountMl = ml, recordedAt = 1_795_800_000_000L + i * 7_200_000L, hydrationDay = day.toEpochDay(), source = IntakeSource.APP)
     }
-  HydrateTheme { TodayContent(TodayUiState(DayIntakes(day, 2500, intakes), listOf(250, 500, 750)), onAdd = {}, onDelete = {}) }
+  HydrateTheme { TodayContent(TodayUiState(DayIntakes(day, 2500, intakes), listOf(250, 500, 750)), celebration = 0, onAdd = {}, onDelete = {}) }
 }

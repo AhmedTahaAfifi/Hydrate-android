@@ -11,7 +11,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,12 +55,7 @@ fun WaterGlass(progress: Float, contentDescription: String, modifier: Modifier =
     rememberInfiniteTransition(label = "wave")
       .animateFloat(0f, 2f * PI.toFloat(), infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "wavePhase")
   val wavePhase = if (reduceMotion) 0f else phase
-
-  val dark = isSystemInDarkTheme()
-  val water = if (dark) waterDark else waterLight
-  val waterBack = if (dark) waterBackDark else waterBackLight
-  val glass = if (dark) glassDark else glassLight
-  val outline = if (dark) glassOutlineDark else glassOutlineLight
+  val colors = LocalGlassColors.current
 
   Canvas(modifier.size(180.dp, 250.dp).semantics { this.contentDescription = contentDescription }) {
     val w = size.width
@@ -77,19 +71,19 @@ fun WaterGlass(progress: Float, contentDescription: String, modifier: Modifier =
 
     if (pulse > 0f) {
       scale(0.92f + 0.33f * pulse) {
-        drawPath(shape, goalPulse.copy(alpha = 0.7f * (1f - pulse)), style = Stroke(4.dp.toPx(), join = StrokeJoin.Round))
+        drawPath(shape, colors.pulse.copy(alpha = 0.7f * (1f - pulse)), style = Stroke(4.dp.toPx(), join = StrokeJoin.Round))
       }
     }
 
     clipPath(shape) {
-      drawRect(glass)
+      drawRect(colors.glass)
       if (level > 0f) {
         val surface = h * (1f - level)
-        drawPath(wave(w, h, surface, 6.dp.toPx(), -wavePhase * 0.6f), waterBack)
-        drawPath(wave(w, h, surface + 4.dp.toPx(), 4.dp.toPx(), wavePhase), water)
+        drawPath(wave(w, h, surface, 6.dp.toPx(), -wavePhase * 0.6f), colors.waterBack)
+        drawPath(wave(w, h, surface + 4.dp.toPx(), 4.dp.toPx(), wavePhase), colors.water)
       }
     }
-    drawPath(shape, outline, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(shape, colors.outline, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
   }
 }
 

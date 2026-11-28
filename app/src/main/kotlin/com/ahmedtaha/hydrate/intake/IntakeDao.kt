@@ -18,5 +18,5 @@ interface IntakeDao {
   fun observeDay(day: Long): Flow<List<IntakeEntity>>
 
   @Query("SELECT COALESCE(SUM(amountMl), 0) FROM intake WHERE hydrationDay = :day")
-  suspend fun total(day: Long): Int
+  suspend fun progress(day: Long): Int
 }

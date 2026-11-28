@@ -5,7 +5,6 @@ import com.ahmedtaha.hydrate.goal.DayRecordEntity
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import java.time.Clock
 import java.time.LocalDate
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -26,23 +25,12 @@ constructor(
   private val settings: SettingsRepository,
   private val clock: Clock,
 ) {
-  // ponytail: system zone read per call so a time-zone change applies without restart.
   suspend fun currentDay(): LocalDate =
-    HydrationDayResolver.resolve(clock.instant(), ZoneId.systemDefault(), settings.current().wakeTime)
+    HydrationDayResolver.resolve(clock.instant(), clock.zone, settings.current().wakeTime)
 
   /** Goal source rule (DESIGN.md §2.1): first caller snapshots today's goal; later calls no-op. */
   suspend fun ensureDayRecord(day: LocalDate) {
     dayRecordDao.insertIfAbsent(DayRecordEntity(day.toEpochDay(), settings.current().dailyGoalMl))
-  }
-
-  /** Record Intake, DESIGN.md §2.1 steps 1–3. Rescheduling (step 5) arrives with Reminders. */
-  suspend fun record(amountMl: Int, source: IntakeSource): Long {
-    require(amountMl in VALID_AMOUNT_ML) { "amount out of range: $amountMl" }
-    val day = currentDay()
-    ensureDayRecord(day)
-    return intakeDao.insert(
-      IntakeEntity(amountMl = amountMl, recordedAt = clock.millis(), hydrationDay = day.toEpochDay(), source = source)
-    )
   }
 
   /** Returns the removed Intake so the caller can offer undo via [restore]. */
@@ -62,8 +50,4 @@ constructor(
       intakes ->
       DayIntakes(day, record.goalMl, intakes)
     }
-
-  companion object {
-    val VALID_AMOUNT_ML = 1..5000
-  }
 }
