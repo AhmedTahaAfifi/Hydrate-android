@@ -1,27 +1,317 @@
 package com.ahmedtaha.hydrate.today
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.core.designsystem.WaterGlass
+import com.ahmedtaha.hydrate.core.designsystem.rememberReducedMotion
+import com.ahmedtaha.hydrate.intake.DayIntakes
+import com.ahmedtaha.hydrate.intake.IntakeEntity
+import com.ahmedtaha.hydrate.intake.IntakeRepository
+import com.ahmedtaha.hydrate.intake.IntakeSource
+import java.text.NumberFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.launch
 
-// ponytail: placeholder until its slice (DESIGN.md §6) lands.
 @Composable
-fun TodayScreen(modifier: Modifier = Modifier) {
-  Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineMedium)
+fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltViewModel()) {
+  val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val snackbar = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
+  val resources = LocalResources.current
+
+  // One snackbar at a time: a new Intake replaces the previous undo (Motion spec #4).
+  fun offerUndo(message: String, onUndo: () -> Unit) {
+    scope.launch {
+      snackbar.currentSnackbarData?.dismiss()
+      val result = snackbar.showSnackbar(message, resources.getString(R.string.undo), duration = SnackbarDuration.Short)
+      if (result == SnackbarResult.ActionPerformed) onUndo()
+    }
+  }
+
+  Scaffold(
+    modifier = modifier,
+    snackbarHost = { SnackbarHost(snackbar) },
+    contentWindowInsets = WindowInsets(0), // the outer bottom-bar Scaffold already applies insets
+  ) { padding ->
+    val current = state
+    if (current == null) {
+      Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    } else {
+      TodayContent(
+        state = current,
+        contentPadding = padding,
+        onAdd = { ml ->
+          scope.launch {
+            val id = viewModel.add(ml).await()
+            offerUndo(resources.getString(R.string.intake_added, formatMl(ml))) { viewModel.remove(id) }
+          }
+        },
+        onDelete = { id ->
+          scope.launch {
+            val removed = viewModel.remove(id).await() ?: return@launch
+            offerUndo(resources.getString(R.string.intake_removed, formatMl(removed.amountMl))) { viewModel.restore(removed) }
+          }
+        },
+      )
+    }
   }
 }
 
-@Preview(showBackground = true)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TodayScreenPreview() {
-  HydrateTheme { TodayScreen() }
+internal fun TodayContent(
+  state: TodayUiState,
+  onAdd: (Int) -> Unit,
+  onDelete: (Long) -> Unit,
+  modifier: Modifier = Modifier,
+  contentPadding: PaddingValues = PaddingValues(),
+) {
+  val today = state.today
+  val haptic = LocalHapticFeedback.current
+  val reached = today.progressMl >= today.goalMl
+  val reduceMotion = rememberReducedMotion()
+
+  // Coral pulse ×3 + strong haptic, only when Goal Reached happens while watching (Motion spec #5).
+  val pulse = remember { Animatable(0f) }
+  var wasBelowGoal by remember { mutableStateOf(!reached) }
+  LaunchedEffect(reached) {
+    if (reached && wasBelowGoal) {
+      haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+      if (!reduceMotion) {
+        repeat(3) {
+          pulse.snapTo(0f)
+          pulse.animateTo(1f, tween(1600))
+        }
+        pulse.snapTo(0f)
+      }
+    }
+    wasBelowGoal = !reached
+  }
+
+  var showCustom by rememberSaveable { mutableStateOf(false) }
+  val add: (Int) -> Unit = { ml ->
+    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+    onAdd(ml)
+  }
+
+  LazyColumn(
+    modifier = modifier.fillMaxSize(),
+    contentPadding = PaddingValues(
+      start = 24.dp,
+      end = 24.dp,
+      top = contentPadding.calculateTopPadding() + 28.dp,
+      bottom = contentPadding.calculateBottomPadding() + 24.dp,
+    ),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    item {
+      Column(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+        Text(
+          today.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+    item {
+      Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val progress = formatMl(today.progressMl)
+        val goal = formatMl(today.goalMl)
+        WaterGlass(
+          progress = today.progressMl.toFloat() / today.goalMl,
+          contentDescription = stringResource(R.string.glass_a11y, progress, goal),
+          pulse = pulse.value,
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+          stringResource(R.string.today_progress, progress, goal),
+          style = MaterialTheme.typography.headlineMedium,
+          fontWeight = FontWeight.ExtraBold,
+          color = if (reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+        )
+        if (reached) {
+          Text(
+            stringResource(R.string.goal_reached),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.tertiary,
+          )
+        }
+      }
+    }
+    item {
+      Row(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+      ) {
+        state.quickAmountsMl.forEach { ml ->
+          FilledTonalButton(onClick = { add(ml) }, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.quick_add, formatMl(ml)), fontWeight = FontWeight.Bold)
+          }
+        }
+        OutlinedButton(onClick = { showCustom = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+          Text(stringResource(R.string.custom_amount), fontWeight = FontWeight.Bold)
+        }
+      }
+    }
+    item {
+      Text(
+        stringResource(R.string.intakes_header),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    if (today.intakes.isEmpty()) {
+      item {
+        Text(
+          stringResource(R.string.intakes_empty),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+    items(today.intakes, key = { it.id }) { intake -> IntakeRow(intake, onDelete = { onDelete(intake.id) }, modifier = Modifier.animateItem()) }
+  }
+
+  if (showCustom) {
+    CustomAmountSheet(onDismiss = { showCustom = false }, onAdd = { ml -> showCustom = false; add(ml) })
+  }
+}
+
+@Composable
+private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+  val dismissState = rememberSwipeToDismissBoxState()
+  val deleteLabel = stringResource(R.string.delete)
+  SwipeToDismissBox(
+    state = dismissState,
+    modifier = modifier.semantics { customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true }) },
+    backgroundContent = {
+      Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(horizontal = 20.dp),
+        contentAlignment = Alignment.CenterEnd,
+      ) {
+        Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
+      }
+    },
+    onDismiss = { onDelete() },
+  ) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
+      Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(stringResource(R.string.amount_ml, formatMl(intake.amountMl)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+        Text(
+          Instant.ofEpochMilli(intake.recordedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CustomAmountSheet(onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
+  var text by rememberSaveable { mutableStateOf("") }
+  val amount = text.toIntOrNull()?.takeIf { it in IntakeRepository.VALID_AMOUNT_ML }
+  ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+      Text(stringResource(R.string.custom_title), style = MaterialTheme.typography.titleLarge)
+      OutlinedTextField(
+        value = text,
+        onValueChange = { new -> text = new.filter(Char::isDigit).take(4) },
+        label = { Text(stringResource(R.string.custom_label)) },
+        singleLine = true,
+        isError = text.isNotEmpty() && amount == null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
+      )
+      Button(onClick = { amount?.let(onAdd) }, enabled = amount != null, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Text(stringResource(R.string.add))
+      }
+    }
+  }
+}
+
+private fun formatMl(ml: Int): String = NumberFormat.getIntegerInstance().format(ml)
+
+@Preview(showBackground = true, heightDp = 844, widthDp = 390)
+@Composable
+private fun TodayContentPreview() {
+  val day = LocalDate.of(2026, 11, 28)
+  val intakes =
+    listOf(500, 250, 500).mapIndexed { i, ml ->
+      IntakeEntity(id = i + 1L, amountMl = ml, recordedAt = 1_795_800_000_000L + i * 7_200_000L, hydrationDay = day.toEpochDay(), source = IntakeSource.APP)
+    }
+  HydrateTheme { TodayContent(TodayUiState(DayIntakes(day, 2500, intakes), listOf(250, 500, 750)), onAdd = {}, onDelete = {}) }
 }

@@ -16,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavKey
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.ahmedtaha.hydrate.R
@@ -63,6 +65,8 @@ fun HydrateNavigation() {
       backStack = backStack,
       modifier = Modifier.padding(padding),
       onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
+      // Scopes each screen's ViewModel to its back-stack entry.
+      entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
       entryProvider =
         entryProvider {
           entry<TodayKey> { TodayScreen() }

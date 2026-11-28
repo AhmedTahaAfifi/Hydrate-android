@@ -2,4 +2,19 @@
     <string name="tab_today">اليوم</string>
     <string name="tab_history">السجل</string>
     <string name="tab_settings">الإعدادات</string>
+    <string name="today_progress">%1$s / %2$s مل</string>
+    <string name="glass_a11y">%1$s من %2$s مليلتر</string>
+    <string name="goal_reached">تم بلوغ الهدف</string>
+    <string name="quick_add">+%1$s</string>
+    <string name="custom_amount">مخصص</string>
+    <string name="custom_title">إضافة كمية مخصصة</string>
+    <string name="custom_label">الكمية (مل)</string>
+    <string name="add">إضافة</string>
+    <string name="intakes_header">مشروبات اليوم</string>
+    <string name="intakes_empty">لا شيء بعد — اضغط على كمية للبدء.</string>
+    <string name="amount_ml">%1$s مل</string>
+    <string name="intake_added">تمت إضافة %1$s مل</string>
+    <string name="intake_removed">تمت إزالة %1$s مل</string>
+    <string name="undo">تراجع</string>
+    <string name="delete">حذف</string>
 </resources>
