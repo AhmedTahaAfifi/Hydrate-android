@@ -35,6 +35,7 @@ private val LightColorScheme =
     onSurface = onSurfaceLight,
     surfaceVariant = surfaceVariantLight,
     onSurfaceVariant = onSurfaceVariantLight,
+    outlineVariant = outlineVariantLight,
     inversePrimary = inversePrimaryLight,
     surfaceContainerLowest = surfaceContainerLowestLight,
     surfaceContainerLow = surfaceContainerLowLight,
@@ -63,6 +64,7 @@ private val DarkColorScheme =
     onSurface = onSurfaceDark,
     surfaceVariant = surfaceVariantDark,
     onSurfaceVariant = onSurfaceVariantDark,
+    outlineVariant = outlineVariantDark,
     inversePrimary = inversePrimaryDark,
     surfaceContainerLowest = surfaceContainerLowestDark,
     surfaceContainerLow = surfaceContainerLowDark,
@@ -122,6 +124,7 @@ fun HydrateTheme(
   CompositionLocalProvider(LocalGlassColors provides glassColors) {
     MaterialTheme(
       colorScheme = colorScheme,
+      shapes = HydrateShapes,
       typography = if (isArabic) ArabicTypography else LatinTypography,
       content = content,
     )

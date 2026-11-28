@@ -2,6 +2,7 @@ package com.ahmedtaha.hydrate.today
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,9 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -222,6 +224,7 @@ internal fun TodayContent(
           FilledTonalButton(
             onClick = { add(ml) },
             modifier = Modifier.heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.medium,
             colors = ButtonDefaults.filledTonalButtonColors(
               containerColor = MaterialTheme.colorScheme.primaryContainer,
               contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -230,7 +233,7 @@ internal fun TodayContent(
             Text(stringResource(R.string.quick_add, formatMl(ml)), fontWeight = FontWeight.Bold)
           }
         }
-        OutlinedButton(onClick = { showCustom = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+        OutlinedButton(onClick = { showCustom = true }, modifier = Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
           Text(stringResource(R.string.custom_amount), fontWeight = FontWeight.Bold)
         }
       }
@@ -268,7 +271,7 @@ private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modi
     modifier = modifier.semantics { customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true }) },
     backgroundContent = {
       Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp)).padding(horizontal = 20.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, MaterialTheme.shapes.small).padding(horizontal = 20.dp),
         contentAlignment = Alignment.CenterEnd,
       ) {
         Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
@@ -276,13 +279,26 @@ private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modi
     },
     onDismiss = { onDelete() },
   ) {
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+    Surface(
+      shape = MaterialTheme.shapes.small,
+      color = MaterialTheme.colorScheme.surfaceContainerLow,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      tonalElevation = 0.dp,
+    ) {
       Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(stringResource(R.string.amount_ml, formatMl(intake.amountMl)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Icon(
+            painter = painterResource(R.drawable.ic_drop),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.primary,
+          )
+          Text(stringResource(R.string.amount_ml, formatMl(intake.amountMl)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+        }
         Text(
           Instant.ofEpochMilli(intake.recordedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
           style = MaterialTheme.typography.bodyMedium,
