@@ -1,0 +1,5 @@
+<resources>
+    <string name="tab_today">اليوم</string>
+    <string name="tab_history">السجل</string>
+    <string name="tab_settings">الإعدادات</string>
+</resources>
