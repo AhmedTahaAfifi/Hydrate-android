@@ -40,6 +40,16 @@ _Avoid_: Total, score
 The moment Progress first meets the Daily Goal in a Hydration Day; Reminders stop for the rest of that day.
 _Avoid_: Done, complete
 
+### History
+
+**Day Record**:
+A past or current Hydration Day together with the Daily Goal that was in force for it; success is judged against that goal, never the current one.
+_Avoid_: Daily summary, entry
+
+**Streak**:
+The count of consecutive Hydration Days that reached Goal Reached, ending at the most recent completed day; the in-progress day never breaks it.
+_Avoid_: Chain, run
+
 ### Reminders
 
 **Awake Window**:
