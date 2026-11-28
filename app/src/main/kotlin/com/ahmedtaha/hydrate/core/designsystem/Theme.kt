@@ -8,6 +8,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 
@@ -31,6 +35,12 @@ private val LightColorScheme =
     onSurface = onSurfaceLight,
     surfaceVariant = surfaceVariantLight,
     onSurfaceVariant = onSurfaceVariantLight,
+    inversePrimary = inversePrimaryLight,
+    surfaceContainerLowest = surfaceContainerLowestLight,
+    surfaceContainerLow = surfaceContainerLowLight,
+    surfaceContainer = surfaceContainerLight,
+    surfaceContainerHigh = surfaceContainerHighLight,
+    surfaceContainerHighest = surfaceContainerHighestLight,
   )
 
 private val DarkColorScheme =
@@ -53,7 +63,42 @@ private val DarkColorScheme =
     onSurface = onSurfaceDark,
     surfaceVariant = surfaceVariantDark,
     onSurfaceVariant = onSurfaceVariantDark,
+    inversePrimary = inversePrimaryDark,
+    surfaceContainerLowest = surfaceContainerLowestDark,
+    surfaceContainerLow = surfaceContainerLowDark,
+    surfaceContainer = surfaceContainerDark,
+    surfaceContainerHigh = surfaceContainerHighDark,
+    surfaceContainerHighest = surfaceContainerHighestDark,
   )
+
+@Immutable
+data class GlassColors(
+  val water: Color,
+  val waterBack: Color,
+  val glass: Color,
+  val outline: Color,
+  val pulse: Color,
+)
+
+private val LightGlassColors =
+  GlassColors(
+    water = waterLight,
+    waterBack = waterBackLight,
+    glass = glassLight,
+    outline = glassOutlineLight,
+    pulse = goalPulse,
+  )
+
+private val DarkGlassColors =
+  GlassColors(
+    water = waterDark,
+    waterBack = waterBackDark,
+    glass = glassDark,
+    outline = glassOutlineDark,
+    pulse = goalPulse,
+  )
+
+val LocalGlassColors = staticCompositionLocalOf { LightGlassColors }
 
 @Composable
 fun HydrateTheme(
@@ -72,10 +117,13 @@ fun HydrateTheme(
       else -> LightColorScheme
     }
   val isArabic = LocalConfiguration.current.locales[0].language == "ar"
+  val glassColors = if (darkTheme) DarkGlassColors else LightGlassColors
 
-  MaterialTheme(
-    colorScheme = colorScheme,
-    typography = if (isArabic) ArabicTypography else LatinTypography,
-    content = content,
-  )
+  CompositionLocalProvider(LocalGlassColors provides glassColors) {
+    MaterialTheme(
+      colorScheme = colorScheme,
+      typography = if (isArabic) ArabicTypography else LatinTypography,
+      content = content,
+    )
+  }
 }
