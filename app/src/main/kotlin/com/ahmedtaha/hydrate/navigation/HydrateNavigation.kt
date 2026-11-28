@@ -1,11 +1,10 @@
 package com.ahmedtaha.hydrate.navigation
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.MaterialTheme
@@ -15,8 +14,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
@@ -35,10 +36,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object SettingsKey : NavKey
 
-private enum class Tab(val key: NavKey, @param:StringRes val label: Int, val icon: ImageVector) {
-  Today(TodayKey, R.string.tab_today, Icons.Filled.Home),
-  History(HistoryKey, R.string.tab_history, Icons.Filled.DateRange),
-  Settings(SettingsKey, R.string.tab_settings, Icons.Filled.Settings),
+private enum class Tab(val key: NavKey, @param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
+  Today(TodayKey, R.string.tab_today, R.drawable.ic_drop),
+  History(HistoryKey, R.string.tab_history, R.drawable.ic_bar_chart),
+  Settings(SettingsKey, R.string.tab_settings, R.drawable.ic_gear),
 }
 
 /** Bottom-bar shell. Today is always the stack root, so Back from another tab returns to Today. */
@@ -48,22 +49,28 @@ fun HydrateNavigation() {
 
   Scaffold(
     bottomBar = {
-      NavigationBar {
-        Tab.entries.forEach { tab ->
-          NavigationBarItem(
-            selected = backStack.lastOrNull() == tab.key,
-            onClick = {
-              backStack.removeAll { it != TodayKey }
-              if (tab.key != TodayKey) backStack.add(tab.key)
-            },
-            icon = { Icon(tab.icon, contentDescription = null) },
-            label = { Text(stringResource(tab.label)) },
-            colors = NavigationBarItemDefaults.colors(
-              indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-              selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-              selectedTextColor = MaterialTheme.colorScheme.onSurface,
-            ),
-          )
+      Column {
+        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+          Tab.entries.forEach { tab ->
+            val selected = backStack.lastOrNull() == tab.key
+            NavigationBarItem(
+              selected = selected,
+              onClick = {
+                backStack.removeAll { it != TodayKey }
+                if (tab.key != TodayKey) backStack.add(tab.key)
+              },
+              icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+              label = { Text(stringResource(tab.label), fontWeight = if (selected) FontWeight.ExtraBold else null) },
+              colors = NavigationBarItemDefaults.colors(
+                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          }
         }
       }
     }
