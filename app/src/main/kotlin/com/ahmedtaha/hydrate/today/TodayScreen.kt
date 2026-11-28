@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -212,7 +213,14 @@ internal fun TodayContent(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
       ) {
         state.quickAmountsMl.forEach { ml ->
-          FilledTonalButton(onClick = { add(ml) }, modifier = Modifier.heightIn(min = 48.dp)) {
+          FilledTonalButton(
+            onClick = { add(ml) },
+            modifier = Modifier.heightIn(min = 48.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(
+              containerColor = MaterialTheme.colorScheme.primaryContainer,
+              contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+          ) {
             Text(stringResource(R.string.quick_add, formatMl(ml)), fontWeight = FontWeight.Bold)
           }
         }
@@ -262,7 +270,7 @@ private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modi
     },
     onDismiss = { onDelete() },
   ) {
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, tonalElevation = 0.dp) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
       Row(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,

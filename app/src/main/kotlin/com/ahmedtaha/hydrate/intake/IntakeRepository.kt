@@ -48,9 +48,12 @@ constructor(
   /** Returns the removed Intake so the caller can offer undo via [restore]. */
   suspend fun delete(id: Long): IntakeEntity? = intakeDao.get(id)?.also { intakeDao.delete(it) }
 
-  /** Re-inserts with the original id, time and Hydration Day. */
+  /**
+   * Re-inserts with the original time and Hydration Day under a new id. A reused id would give the
+   * Today list the same item key, whose swipe state is still "dismissed", deleting it again.
+   */
   suspend fun restore(intake: IntakeEntity) {
-    intakeDao.insert(intake)
+    intakeDao.insert(intake.copy(id = 0))
   }
 
   fun observe(day: LocalDate): Flow<DayIntakes> =
