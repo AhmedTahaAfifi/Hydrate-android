@@ -1,0 +1,3 @@
+# Single module, MVVM + UDF, Hilt, Room for Intakes, DataStore for settings
+
+One `app` module, packaged by feature (`intake`, `goal`, `reminder`, `history`, `settings`, `widget`); multi-module was rejected as build overhead without payoff at this size. Screens follow the template's ViewModel + `StateFlow` UI-state pattern with Navigation 3. Hilt is chosen over manual DI because alarm receivers, boot receivers and the Glance widget all need the same repositories outside any Activity. Intakes (a growing time series queried by History) live in Room; settings (one small object) live in Preferences DataStore. Both are covered by Auto Backup per ADR-0001.

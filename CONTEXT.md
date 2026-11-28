@@ -6,6 +6,10 @@ A personal drink-water reminder: it sets a daily water target, nudges the user t
 
 ### Goal
 
+**Hydration Day**:
+The period from one wake time to the next wake time; every Intake belongs to exactly one Hydration Day. Not the calendar day.
+_Avoid_: Day, date, today (when the calendar day is meant)
+
 **Daily Goal**:
 The amount of water (ml) the user aims to drink in one Hydration Day. Suggested from Body Profile, editable by the user.
 _Avoid_: Target, quota, limit
@@ -32,6 +36,10 @@ _Avoid_: Cup, preset, shortcut
 The sum of Intakes in the current Hydration Day relative to the Daily Goal.
 _Avoid_: Total, score
 
+**Goal Reached**:
+The moment Progress first meets the Daily Goal in a Hydration Day; Reminders stop for the rest of that day.
+_Avoid_: Done, complete
+
 ### Reminders
 
 **Awake Window**:
@@ -49,3 +57,7 @@ _Avoid_: Smart reminders, adaptive
 **Interval Reminders**:
 Reminder mode where Reminders fire every fixed N minutes inside the Awake Window, regardless of Intake.
 _Avoid_: Fixed reminders, timer
+
+**Snooze**:
+A user action on a Reminder that delays the next Reminder by a fixed short time without recording an Intake.
+_Avoid_: Dismiss, postpone
