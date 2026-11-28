@@ -43,7 +43,7 @@ _Avoid_: Done, complete
 ### History
 
 **Day Record**:
-A past or current Hydration Day together with the Daily Goal that was in force for it; success is judged against that goal, never the current one.
+A past or current Hydration Day together with the Daily Goal that was in force for it; success is judged against that goal, never the current one. Only the current day's goal can still change.
 _Avoid_: Daily summary, entry
 
 **Streak**:
