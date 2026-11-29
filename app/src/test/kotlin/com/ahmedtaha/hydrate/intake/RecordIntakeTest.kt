@@ -15,6 +15,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -115,6 +116,19 @@ class RecordIntakeTest {
     assertFalse(first.goalReached)
     assertTrue(crossing.goalReached)
     assertFalse(after.goalReached)
+  }
+
+  @Test
+  fun changingWakeTime_neverRebucketsStoredIntakes() = runTest {
+    now = instant("2026-11-28T08:00") // after the 07:00 wake time -> 28 Nov
+    recordIntake(400, IntakeSource.APP)
+
+    SettingsRepository(dataStore).setWakeTime(LocalTime.of(9, 0)) // 08:00 now resolves to 27 Nov
+
+    val nov28 = LocalDate.of(2026, 11, 28).toEpochDay()
+    assertEquals(nov28, intakeDao.observeDay(nov28).first().single().hydrationDay)
+    assertEquals(400, intakeDao.progress(nov28))
+    assertEquals(0, intakeDao.progress(LocalDate.of(2026, 11, 27).toEpochDay()))
   }
 
   @Test

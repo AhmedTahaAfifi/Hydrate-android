@@ -7,9 +7,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.intake.RecordIntake
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,7 +53,7 @@ class SettingsContentTest {
     var savedGoal: Int? = null
     // 70 kg, MODERATE -> suggestedGoalMl = 2650; current dailyGoalMl = 2500
     setSettings(
-      state = SettingsUiState(dailyGoalMl = 2500, weightKg = 70, activityLevel = ActivityLevel.MODERATE),
+      state = SettingsUiState(dailyGoalMl = 2500),
       onGoalChange = { savedGoal = it },
     )
 
@@ -63,7 +67,7 @@ class SettingsContentTest {
   fun tappingActivityLevel_callsOnActivityLevelChange() {
     var selected: ActivityLevel? = null
     setSettings(
-      state = SettingsUiState(dailyGoalMl = 2500, weightKg = 70, activityLevel = ActivityLevel.MODERATE),
+      state = SettingsUiState(dailyGoalMl = 2500),
       onActivityLevelChange = { selected = it },
     )
 
@@ -86,11 +90,118 @@ class SettingsContentTest {
     assertEquals(82, savedWeight)
   }
 
+  @Test
+  fun wakeTimeRow_confirmDialog_callsOnWakeTimeChange() {
+    var wake: LocalTime? = null
+    setSettings(onWakeTimeChange = { wake = it })
+
+    rule.onNodeWithText("Wake time").performScrollTo().performClick()
+    rule.onNodeWithText("OK").performClick()
+
+    assertEquals(LocalTime.of(7, 0), wake)
+  }
+
+  @Test
+  fun sleepTimeRow_cancelDialog_emitsNothing_confirmEmitsSleepTime() {
+    var sleep: LocalTime? = null
+    setSettings(onSleepTimeChange = { sleep = it })
+
+    rule.onNodeWithText("Sleep time").performScrollTo().performClick()
+    rule.onNodeWithText("Cancel").performClick()
+    assertNull(sleep)
+
+    rule.onNodeWithText("Sleep time").performScrollTo().performClick()
+    rule.onNodeWithText("OK").performClick()
+    assertEquals(LocalTime.of(23, 0), sleep)
+  }
+
+  @Test
+  fun quickAmountDone_callsOnQuickAmountsChange_onlyWhenInIntakeRange() {
+    var amounts: List<Int>? = null
+    var calls = 0
+    setSettings(onQuickAmountsChange = { amounts = it; calls++ })
+    val tooBig = (RecordIntake.VALID_AMOUNT_ML.last + 1).toString()
+
+    rule.onNodeWithText("Quick Amount 2 (ml)").performScrollTo().performTextReplacement(tooBig)
+    rule.onNodeWithText("Quick Amount 2 (ml)").performImeAction()
+    assertNull(amounts)
+
+    rule.onNodeWithText("Quick Amount 2 (ml)").performTextReplacement("400")
+    rule.onNodeWithText("Quick Amount 2 (ml)").performImeAction()
+    assertEquals(listOf(250, 400, 750), amounts)
+    assertEquals(1, calls) // Done + the focus loss it causes must not save twice
+  }
+
+  @Test
+  fun intervalNotInChoices_stillShownSelected() {
+    setSettings(state = SettingsUiState(dailyGoalMl = 2500, settings = Settings(reminderMode = ReminderMode.INTERVAL, intervalMinutes = 75)))
+
+    rule.onNodeWithText("75 min").performScrollTo().assertIsSelected()
+  }
+
+  @Test
+  fun reminderModeChip_callsOnReminderModeChange() {
+    var mode: ReminderMode? = null
+    setSettings(onReminderModeChange = { mode = it })
+
+    rule.onNodeWithText("Interval").performScrollTo().performClick()
+
+    assertEquals(ReminderMode.INTERVAL, mode)
+  }
+
+  @Test
+  fun intervalChip_shownInIntervalMode_callsOnIntervalChange() {
+    var interval: Int? = null
+    setSettings(
+      state = SettingsUiState(dailyGoalMl = 2500, settings = Settings(reminderMode = ReminderMode.INTERVAL)),
+      onIntervalChange = { interval = it },
+    )
+
+    rule.onNodeWithText("60 min").performScrollTo().assertIsSelected()
+    rule.onNodeWithText("90 min").performScrollTo().performClick()
+
+    assertEquals(90, interval)
+  }
+
+  @Test
+  fun intervalChips_hiddenInPacedMode() {
+    setSettings()
+
+    rule.onNodeWithText("60 min").assertDoesNotExist()
+  }
+
+  @Test
+  fun remindersSwitch_callsOnRemindersEnabledChange() {
+    var enabled: Boolean? = null
+    setSettings(onRemindersEnabledChange = { enabled = it })
+
+    rule.onNodeWithText("Reminders on").performScrollTo().performClick()
+
+    assertEquals(false, enabled)
+  }
+
+  @Test
+  fun dynamicColorSwitch_callsOnDynamicColorChange() {
+    var dynamic: Boolean? = null
+    setSettings(onDynamicColorChange = { dynamic = it })
+
+    rule.onNodeWithText("Dynamic color").performScrollTo().performClick()
+
+    assertEquals(true, dynamic)
+  }
+
   private fun setSettings(
-    state: SettingsUiState = SettingsUiState(dailyGoalMl = 2500, weightKg = 70, activityLevel = ActivityLevel.MODERATE),
+    state: SettingsUiState = SettingsUiState(dailyGoalMl = 2500),
     onGoalChange: (Int) -> Unit = {},
     onWeightChange: (Int) -> Unit = {},
     onActivityLevelChange: (ActivityLevel) -> Unit = {},
+    onWakeTimeChange: (LocalTime) -> Unit = {},
+    onSleepTimeChange: (LocalTime) -> Unit = {},
+    onQuickAmountsChange: (List<Int>) -> Unit = {},
+    onReminderModeChange: (ReminderMode) -> Unit = {},
+    onIntervalChange: (Int) -> Unit = {},
+    onRemindersEnabledChange: (Boolean) -> Unit = {},
+    onDynamicColorChange: (Boolean) -> Unit = {},
   ) {
     rule.setContent {
       HydrateTheme {
@@ -99,6 +210,13 @@ class SettingsContentTest {
           onGoalChange = onGoalChange,
           onWeightChange = onWeightChange,
           onActivityLevelChange = onActivityLevelChange,
+          onWakeTimeChange = onWakeTimeChange,
+          onSleepTimeChange = onSleepTimeChange,
+          onQuickAmountsChange = onQuickAmountsChange,
+          onReminderModeChange = onReminderModeChange,
+          onIntervalChange = onIntervalChange,
+          onRemindersEnabledChange = onRemindersEnabledChange,
+          onDynamicColorChange = onDynamicColorChange,
         )
       }
     }
