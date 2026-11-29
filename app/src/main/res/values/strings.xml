@@ -22,4 +22,16 @@
     <string name="reminder_title">Time for some water</string>
     <string name="reminder_text">%1$s ml to go 💧</string>
     <string name="next_reminder">Next reminder ~%1$s</string>
+    <string name="settings_daily_goal_title">Daily goal</string>
+    <string name="settings_daily_goal_label">Goal (ml)</string>
+    <string name="settings_daily_goal_range_error">Enter %1$s–%2$s ml</string>
+    <string name="settings_recalculate_from_profile">Recalculate from profile</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_body_profile_title">Body profile</string>
+    <string name="settings_weight_label">Weight (kg)</string>
+    <string name="settings_weight_range_error">Enter %1$s–%2$s kg</string>
+    <string name="settings_activity_level_label">Activity level</string>
+    <string name="activity_level_low">Low</string>
+    <string name="activity_level_moderate">Moderate</string>
+    <string name="activity_level_high">High</string>
 </resources>

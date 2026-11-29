@@ -2,6 +2,7 @@ package com.ahmedtaha.hydrate.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ahmedtaha.hydrate.goal.GoalReachedSignal
 import com.ahmedtaha.hydrate.intake.DayIntakes
 import com.ahmedtaha.hydrate.intake.IntakeEntity
 import com.ahmedtaha.hydrate.intake.IntakeRepository
@@ -20,8 +21,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -46,6 +51,7 @@ constructor(
   private val recordIntake: RecordIntake,
   private val scheduler: ReminderScheduler,
   settings: SettingsRepository,
+  private val goalReachedSignal: GoalReachedSignal,
 ) : ViewModel() {
 
   // ponytail: re-checks the Hydration Day once a minute so the screen rolls over at wake time.
@@ -67,7 +73,18 @@ constructor(
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
   private val _events = Channel<TodayEvent>(Channel.BUFFERED)
-  val events: Flow<TodayEvent> = _events.receiveAsFlow()
+
+  /**
+   * A goal edit in Settings that reaches the goal waits in [GoalReachedSignal] until Today collects,
+   * then celebrates only if today is still Goal Reached (the user may have raised the goal again).
+   */
+  val events: Flow<TodayEvent> =
+    merge(
+      _events.receiveAsFlow(),
+      goalReachedSignal.events
+        .filter { repo.observe(repo.currentDay()).first().let { it.progressMl >= it.goalMl } }
+        .map { TodayEvent.GoalReached },
+    )
 
   // viewModelScope so writes survive the screen leaving composition mid-call.
   fun add(amountMl: Int) {

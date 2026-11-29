@@ -15,4 +15,7 @@ interface DayRecordDao {
 
   @Query("SELECT * FROM day_record WHERE hydrationDay = :day")
   fun observe(day: Long): Flow<DayRecordEntity?>
+
+  @Query("UPDATE day_record SET goalMl = :goalMl WHERE hydrationDay = :day")
+  suspend fun updateGoal(day: Long, goalMl: Int)
 }

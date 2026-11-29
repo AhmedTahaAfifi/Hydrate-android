@@ -21,4 +21,16 @@
     <string name="reminder_title">حان وقت شرب الماء</string>
     <string name="reminder_text">متبقٍ %1$s مل 💧</string>
     <string name="next_reminder">التذكير التالي ~%1$s</string>
+    <string name="settings_daily_goal_title">الهدف اليومي</string>
+    <string name="settings_daily_goal_label">الهدف (مل)</string>
+    <string name="settings_daily_goal_range_error">أدخل قيمة بين %1$s و%2$s مل</string>
+    <string name="settings_recalculate_from_profile">إعادة الحساب من الملف الجسدي</string>
+    <string name="settings_save">حفظ</string>
+    <string name="settings_body_profile_title">الملف الجسدي</string>
+    <string name="settings_weight_label">الوزن (كجم)</string>
+    <string name="settings_weight_range_error">أدخل قيمة بين %1$s و%2$s كجم</string>
+    <string name="settings_activity_level_label">مستوى النشاط</string>
+    <string name="activity_level_low">منخفض</string>
+    <string name="activity_level_moderate">متوسط</string>
+    <string name="activity_level_high">مرتفع</string>
 </resources>
