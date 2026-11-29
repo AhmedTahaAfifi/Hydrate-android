@@ -49,7 +49,7 @@ fun postReminder(context: Context, remainingMl: Int, firstQuickAmountMl: Int, no
       context,
       REQUEST_OPEN,
       Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-      PendingIntent.FLAG_IMMUTABLE,
+      flags,
     )
   val recordIntent =
     PendingIntent.getBroadcast(

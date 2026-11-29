@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.ahmedtaha.hydrate.goal.DayRecordDao
+import com.ahmedtaha.hydrate.goal.isGoalReached
 import com.ahmedtaha.hydrate.intake.IntakeDao
 import com.ahmedtaha.hydrate.intake.IntakeRepository
 import com.ahmedtaha.hydrate.settings.Settings
@@ -55,11 +56,17 @@ constructor(
     arm(at)
   }
 
-  /** Arms the snoozed Reminder (now + 15 min, bounded by sleep time), or cancels when disabled. */
+  /** Arms the snoozed Reminder (now + 15 min, bounded by sleep time), or reschedules when off or Goal Reached. */
   suspend fun snooze() {
     val s = settings.current()
-    val at = if (s.onboarded && s.remindersEnabled) ReminderPlanner.snoozeUntil(clock.instant(), clock.zone, s) else null
-    arm(at)
+    if (s.onboarded && s.remindersEnabled) {
+      val (goal, progress) = today()
+      if (!isGoalReached(progress, goal)) {
+        arm(ReminderPlanner.snoozeUntil(clock.instant(), clock.zone, s))
+        return
+      }
+    }
+    reschedule()
   }
 
   /** AlarmReceiver body: re-checks the Awake Window and Goal Reached before posting, then plans the next. */

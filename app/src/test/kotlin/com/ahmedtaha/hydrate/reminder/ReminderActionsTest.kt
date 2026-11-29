@@ -150,6 +150,16 @@ class ReminderActionsTest {
   }
 
   @Test
+  fun snooze_afterGoalReached_armsTomorrowsFirstReminder() = runTest {
+    settings.setDailyGoalMl(1000)
+    actions.record(1000)
+
+    actions.snooze()
+
+    assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+  }
+
+  @Test
   fun reminder_offersRecordAndSnoozeActions() = runTest {
     scheduler.onAlarm()
 
