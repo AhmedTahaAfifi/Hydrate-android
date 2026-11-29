@@ -30,7 +30,7 @@
         <item>واصل الانتعاش — متبقٍ %1$s مل 💧</item>
     </string-array>
     <string name="reminder_action_record">\u200E+%1$s مل</string>
-    <string name="reminder_action_snooze">غفوة ١٥ دقيقة</string>
+    <string name="reminder_action_snooze">غفوة 15 دقيقة</string>
     <string name="reminder_added">تمت إضافة %1$s مل ✓</string>
     <string name="next_reminder">التذكير التالي ~%1$s</string>
     <string name="settings_daily_goal_title">الهدف اليومي</string>
