@@ -79,4 +79,19 @@
     <string name="reminders_off_title">التذكيرات متوقفة</string>
     <string name="reminders_off_body">فعّل التذكيرات من الإعدادات واسمح بالإشعارات لتصلك التذكيرات.</string>
     <string name="reminders_off_dismiss">إخفاء</string>
+    <string name="history_streak_label">السلسلة</string>
+    <plurals name="history_streak_days">
+        <item quantity="zero">%1$s يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%1$s أيام</item>
+        <item quantity="many">%1$s يومًا</item>
+        <item quantity="other">%1$s يوم</item>
+    </plurals>
+    <string name="history_seven_day_avg_label">متوسط 7 أيام</string>
+    <string name="history_best_day_label">أفضل يوم</string>
+    <string name="history_percent">%1$s%%</string>
+    <string name="history_best_day_detail">%1$s · %2$s</string>
+    <string name="history_stat_none">—</string>
+    <string name="history_empty">يبدأ سجلك اليوم — عُد غدًا لمتابعة سلسلتك.</string>
 </resources>
