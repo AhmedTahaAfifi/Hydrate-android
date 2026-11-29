@@ -80,6 +80,11 @@ constructor(
     reschedule()
   }
 
+  /** Posts the quiet Goal reached confirmation without touching the Reminder notification. */
+  fun onGoalReached() {
+    postGoalReached(context)
+  }
+
   private fun arm(at: Instant?) {
     if (at == null) {
       alarmManager.cancel(alarmIntent())
@@ -96,6 +101,7 @@ constructor(
 
   private suspend fun plan(s: Settings): Instant? {
     val (goal, progress) = today()
+    if (!isGoalReached(progress, goal)) cancelGoalReachedNotification(context)
     return ReminderPlanner.nextReminderAt(clock.instant(), clock.zone, progress, goal, s)
   }
 

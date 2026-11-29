@@ -1,5 +1,9 @@
 package com.ahmedtaha.hydrate.goal
 
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -42,6 +46,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -211,6 +216,22 @@ class EditDailyGoalTest {
     settings.setWakeTime(LocalTime.of(9, 0))
 
     assertEquals(null, firstTodayEvent())
+  }
+
+  @Test
+  fun invoke_loweringGoalToAtOrBelowProgress_postsGoalReachedNotification() = runTest {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+    settings.setDailyGoalMl(2500)
+    recordIntake(2000, IntakeSource.APP)
+    assertTrue(notifications.allNotifications.isEmpty())
+
+    editDailyGoal(2000)
+
+    val posted = notifications.allNotifications.single()
+    assertEquals("goal_reached", posted.channelId)
+    assertEquals("Goal reached", posted.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
   }
 
   // Real-time timeout: the filter's Room query runs off the test scheduler.

@@ -3,6 +3,7 @@ package com.ahmedtaha.hydrate.reminder
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -236,11 +237,47 @@ class ReminderSchedulerTest {
   fun onAlarm_goalReached_postsNothing() = runTest {
     settings.setDailyGoalMl(1000)
     recordIntake(1000, IntakeSource.APP)
+    context.getSystemService(NotificationManager::class.java).cancel(2) // dismiss setup's Goal reached notification (id 2) before testing onAlarm()
 
     scheduler.onAlarm()
 
     assertTrue(notifications.allNotifications.isEmpty())
     assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+  }
+
+  @Test
+  fun goalReachedChannel_createdAtLowImportance() {
+    val nm = context.getSystemService(NotificationManager::class.java)
+    val channel = nm.getNotificationChannel("goal_reached")!!
+    assertEquals(NotificationManager.IMPORTANCE_LOW, channel.importance)
+    assertEquals("Goal reached", channel.name.toString())
+  }
+
+  @Test
+  fun goalReached_doesNotClobberReminderNotification() = runTest {
+    settings.setDailyGoalMl(1000)
+    scheduler.onAlarm() // id 1
+
+    recordIntake(1000, IntakeSource.APP) // id 2
+
+    assertEquals(2, notifications.allNotifications.size)
+    val reminder = notifications.getNotification(1)
+    val goalReached = notifications.getNotification(2)
+    assertEquals("reminders", reminder.channelId)
+    assertEquals("goal_reached", goalReached.channelId)
+    assertEquals("Goal reached", goalReached.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+  }
+
+  @Test
+  fun undoGoalCrossingIntake_cancelsGoalReachedNotification() = runTest {
+    settings.setDailyGoalMl(1000)
+    val crossing = recordIntake(1000, IntakeSource.APP)
+    assertEquals(1, notifications.allNotifications.count { it.channelId == "goal_reached" })
+
+    repo.delete(crossing.intakeId)
+    scheduler.reschedule()
+
+    assertTrue(notifications.allNotifications.none { it.channelId == "goal_reached" })
   }
 
   private fun at(local: String): Instant = LocalDateTime.parse(local).atZone(dubai).toInstant()

@@ -167,5 +167,18 @@ class ReminderActionsTest {
     assertEquals(listOf("+250 ml", "Snooze 15 min"), titles)
   }
 
+  @Test
+  fun record_goalReached_keepsAddedConfirmationAndGoalReachedSeparate() = runTest {
+    settings.setDailyGoalMl(1000)
+
+    actions.record(1000)
+
+    assertEquals(2, notifications.allNotifications.size)
+    assertEquals("Added 1,000 ml ✓", notifications.getNotification(1).extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+    val goalReached = notifications.getNotification(2)
+    assertEquals("goal_reached", goalReached.channelId)
+    assertEquals("Goal reached", goalReached.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+  }
+
   private fun at(local: String): Instant = LocalDateTime.parse(local).atZone(dubai).toInstant()
 }
