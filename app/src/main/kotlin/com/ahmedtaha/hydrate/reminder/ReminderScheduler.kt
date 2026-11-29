@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 
 /**
  * Owns the single pending Reminder alarm (ADR-0004): inexact, idle-allowed, fixed request code, so
@@ -68,9 +69,13 @@ constructor(
     reschedule()
   }
 
-  /** App start and every settings change; suspends while collecting, so run it in a lifecycle scope. */
+  /**
+   * App start and every settings change once onboarded; suspends while collecting, so run it in a
+   * lifecycle scope. Before onboarding finishes nothing is armed, so no Reminder interrupts it and
+   * no Day Record snapshots the default goal.
+   */
   suspend fun followSettings() {
-    settings.settings.distinctUntilChanged().collect { reschedule() }
+    settings.settings.filter { it.onboarded }.distinctUntilChanged().collect { reschedule() }
   }
 
   private suspend fun plan(s: Settings): Instant? {

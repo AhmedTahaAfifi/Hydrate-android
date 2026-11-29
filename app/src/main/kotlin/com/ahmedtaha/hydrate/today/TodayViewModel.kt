@@ -30,7 +30,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** [nextReminderAt] is the instant handed to AlarmManager, null when none is pending. */
-data class TodayUiState(val today: DayIntakes, val quickAmountsMl: List<Int>, val nextReminderAt: Instant? = null)
+data class TodayUiState(
+  val today: DayIntakes,
+  val quickAmountsMl: List<Int>,
+  val nextReminderAt: Instant? = null,
+  val remindersEnabled: Boolean = true,
+  val remindersBannerDismissed: Boolean = false,
+)
 
 sealed interface TodayEvent {
   data class IntakeAdded(val intakeId: Long, val amountMl: Int) : TodayEvent
@@ -47,7 +53,7 @@ constructor(
   private val repo: IntakeRepository,
   private val recordIntake: RecordIntake,
   private val scheduler: ReminderScheduler,
-  settings: SettingsRepository,
+  private val settings: SettingsRepository,
   private val goalReachedSignal: GoalReachedSignal,
 ) : ViewModel() {
 
@@ -58,7 +64,14 @@ constructor(
   val uiState: StateFlow<TodayUiState?> =
     day
       .flatMapLatest { d -> repo.observe(d).onStart { repo.ensureDayRecord(d) } }
-      .combine(settings.settings) { today, s -> TodayUiState(today, s.quickAmountsMl) }
+      .combine(settings.settings) { today, s ->
+        TodayUiState(
+          today,
+          s.quickAmountsMl,
+          remindersEnabled = s.remindersEnabled,
+          remindersBannerDismissed = s.remindersBannerDismissed,
+        )
+      }
       .combine(scheduler.nextReminderAt) { state, next -> state.copy(nextReminderAt = next) }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -91,6 +104,11 @@ constructor(
       repo.delete(id)?.let { _events.send(TodayEvent.IntakeRemoved(it)) }
       scheduler.reschedule()
     }
+  }
+
+  /** The "Reminders off" banner stays dismissed for good (issue #10). */
+  fun dismissRemindersBanner() {
+    viewModelScope.launch { settings.setRemindersBannerDismissed(true) }
   }
 
   fun undo(event: TodayEvent) {

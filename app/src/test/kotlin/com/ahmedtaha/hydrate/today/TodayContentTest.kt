@@ -64,7 +64,30 @@ class TodayContentTest {
     rule.onNodeWithText("Next reminder ~", substring = true).assertDoesNotExist()
   }
 
-  private fun setToday(progressMl: Int, nextReminderAt: Instant?) {
+  @Test
+  fun remindersOffBanner_shownWhenAsked_dismissCallsBack() {
+    var dismissed = false
+    setToday(progressMl = 0, nextReminderAt = null, showRemindersOffBanner = true, onDismissBanner = { dismissed = true })
+
+    rule.onNodeWithText("Reminders off").assertIsDisplayed()
+    rule.onNodeWithText("Dismiss").performClick()
+
+    assertEquals(true, dismissed)
+  }
+
+  @Test
+  fun remindersOffBanner_hiddenByDefault() {
+    setToday(progressMl = 0, nextReminderAt = null)
+
+    rule.onNodeWithText("Reminders off").assertDoesNotExist()
+  }
+
+  private fun setToday(
+    progressMl: Int,
+    nextReminderAt: Instant?,
+    showRemindersOffBanner: Boolean = false,
+    onDismissBanner: () -> Unit = {},
+  ) {
     val day = LocalDate.of(2026, 11, 28)
     val intake = IntakeEntity(id = 1L, amountMl = progressMl, recordedAt = 1_795_850_000_000L, hydrationDay = day.toEpochDay(), source = IntakeSource.APP)
     rule.setContent {
@@ -74,6 +97,8 @@ class TodayContentTest {
           celebration = 0,
           onAdd = {},
           onDelete = {},
+          showRemindersOffBanner = showRemindersOffBanner,
+          onDismissRemindersBanner = onDismissBanner,
         )
       }
     }

@@ -49,4 +49,20 @@
     <string name="settings_interval_minutes">%1$s د</string>
     <string name="settings_appearance_title">المظهر</string>
     <string name="settings_dynamic_color">الألوان الديناميكية</string>
+    <string name="onboarding_step">الخطوة %1$s من %2$s</string>
+    <string name="onboarding_you_title">أنت</string>
+    <string name="onboarding_you_body">يقترح ملفك الجسدي هدفك اليومي. يمكنك تغييره لاحقًا من الإعدادات.</string>
+    <string name="onboarding_day_title">يومك</string>
+    <string name="onboarding_day_body">تصل التذكيرات فقط خلال فترة الاستيقاظ، بين وقت الاستيقاظ ووقت النوم.</string>
+    <string name="onboarding_reminders_title">التذكيرات</string>
+    <string name="onboarding_reminders_body">يذكّرك Hydrate بالشرب خلال فترة الاستيقاظ. اسمح بالإشعارات لتصلك التذكيرات.</string>
+    <string name="onboarding_reminders_enable">تفعيل التذكيرات</string>
+    <string name="onboarding_goal_title">هدفك</string>
+    <string name="onboarding_goal_body">مقترح من ملفك الجسدي. غيّره الآن أو في أي وقت من الإعدادات.</string>
+    <string name="onboarding_next">التالي</string>
+    <string name="onboarding_skip">تخطٍّ</string>
+    <string name="onboarding_start">ابدأ</string>
+    <string name="reminders_off_title">التذكيرات متوقفة</string>
+    <string name="reminders_off_body">اسمح بالإشعارات وفعّل التذكيرات من الإعدادات لتصلك التنبيهات.</string>
+    <string name="reminders_off_dismiss">إخفاء</string>
 </resources>

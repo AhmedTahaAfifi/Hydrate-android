@@ -22,6 +22,22 @@ class TodayContentLandscapeTest {
 
   @Test
   fun landscape_showsProgressChipsAndIntakes_withoutScrolling() {
+    setLandscape(showRemindersOffBanner = false)
+
+    rule.onNodeWithText("350 / 2,500 ml").assertIsDisplayed()
+    rule.onNodeWithText("+250").assertIsDisplayed()
+    rule.onNodeWithText("350 ml").assertIsDisplayed()
+  }
+
+  @Test
+  fun landscape_remindersOffBanner_showsAlongsideChips() {
+    setLandscape(showRemindersOffBanner = true)
+
+    rule.onNodeWithText("Reminders off").assertIsDisplayed()
+    rule.onNodeWithText("+250").assertIsDisplayed()
+  }
+
+  private fun setLandscape(showRemindersOffBanner: Boolean) {
     val day = LocalDate.of(2026, 11, 28)
     val intake = IntakeEntity(id = 1L, amountMl = 350, recordedAt = 1_795_850_000_000L, hydrationDay = day.toEpochDay(), source = IntakeSource.APP)
     rule.setContent {
@@ -31,12 +47,9 @@ class TodayContentLandscapeTest {
           celebration = 0,
           onAdd = {},
           onDelete = {},
+          showRemindersOffBanner = showRemindersOffBanner,
         )
       }
     }
-
-    rule.onNodeWithText("350 / 2,500 ml").assertIsDisplayed()
-    rule.onNodeWithText("+250").assertIsDisplayed()
-    rule.onNodeWithText("350 ml").assertIsDisplayed()
   }
 }

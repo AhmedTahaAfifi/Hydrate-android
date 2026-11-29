@@ -67,7 +67,7 @@ import java.time.format.DateTimeFormatter
 // ponytail: fixed choices instead of free input (60 min is the default); a stored value outside them is shown as an extra chip.
 private val INTERVAL_CHOICES_MIN = listOf(30, 45, 60, 90, 120)
 
-private fun String.toIntIn(range: IntRange): Int? = parseDigits(this)?.takeIf { it in range }
+internal fun String.toIntIn(range: IntRange): Int? = parseDigits(this)?.takeIf { it in range }
 
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -319,7 +319,7 @@ private fun RemindersSection(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) -> Unit) {
+internal fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) -> Unit) {
   var picking by rememberSaveable { mutableStateOf(false) }
   val context = LocalContext.current
   val locale = LocalConfiguration.current.locales[0]
@@ -378,7 +378,7 @@ private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean
 
 /** Digits-only field with an in-range check; the error names the range in locale digits. */
 @Composable
-private fun NumberField(
+internal fun NumberField(
   value: String,
   onValueChange: (String) -> Unit,
   label: String,
@@ -408,7 +408,7 @@ private fun NumberField(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> ChipGroup(
+internal fun <T> ChipGroup(
   label: String,
   options: List<T>,
   selected: T,
@@ -454,7 +454,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 }
 
 @StringRes
-private fun ActivityLevel.labelRes(): Int =
+internal fun ActivityLevel.labelRes(): Int =
   when (this) {
     ActivityLevel.LOW -> R.string.activity_level_low
     ActivityLevel.MODERATE -> R.string.activity_level_moderate
