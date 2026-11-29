@@ -17,4 +17,8 @@
     <string name="intake_removed">تمت إزالة %1$s مل</string>
     <string name="undo">تراجع</string>
     <string name="delete">حذف</string>
+    <string name="channel_reminders">التذكيرات</string>
+    <string name="reminder_title">حان وقت شرب الماء</string>
+    <string name="reminder_text">متبقٍ %1$s مل 💧</string>
+    <string name="next_reminder">التذكير التالي ~%1$s</string>
 </resources>

@@ -213,6 +213,14 @@ internal fun TodayContent(
             color = MaterialTheme.colorScheme.tertiary,
           )
         }
+        val next = state.nextReminderAt
+        if (!reached && next != null) {
+          Text(
+            stringResource(R.string.next_reminder, next.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       }
     }
     item {

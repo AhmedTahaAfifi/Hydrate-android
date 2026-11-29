@@ -7,8 +7,10 @@ import com.ahmedtaha.hydrate.intake.IntakeEntity
 import com.ahmedtaha.hydrate.intake.IntakeRepository
 import com.ahmedtaha.hydrate.intake.IntakeSource
 import com.ahmedtaha.hydrate.intake.RecordIntake
+import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -25,7 +27,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class TodayUiState(val today: DayIntakes, val quickAmountsMl: List<Int>)
+/** [nextReminderAt] is the instant handed to AlarmManager, null when none is pending. */
+data class TodayUiState(val today: DayIntakes, val quickAmountsMl: List<Int>, val nextReminderAt: Instant? = null)
 
 sealed interface TodayEvent {
   data class IntakeAdded(val intakeId: Long, val amountMl: Int) : TodayEvent
@@ -41,6 +44,7 @@ class TodayViewModel
 constructor(
   private val repo: IntakeRepository,
   private val recordIntake: RecordIntake,
+  private val scheduler: ReminderScheduler,
   settings: SettingsRepository,
 ) : ViewModel() {
 
@@ -59,6 +63,7 @@ constructor(
     day
       .flatMapLatest { d -> repo.observe(d).onStart { repo.ensureDayRecord(d) } }
       .combine(settings.settings) { today, s -> TodayUiState(today, s.quickAmountsMl) }
+      .combine(scheduler.nextReminderAt) { state, next -> state.copy(nextReminderAt = next) }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
   private val _events = Channel<TodayEvent>(Channel.BUFFERED)
@@ -76,6 +81,7 @@ constructor(
   fun remove(id: Long) {
     viewModelScope.launch {
       repo.delete(id)?.let { _events.send(TodayEvent.IntakeRemoved(it)) }
+      scheduler.reschedule()
     }
   }
 
@@ -84,8 +90,9 @@ constructor(
       when (event) {
         is TodayEvent.IntakeAdded -> repo.delete(event.intakeId)
         is TodayEvent.IntakeRemoved -> repo.restore(event.intake)
-        TodayEvent.GoalReached -> Unit
+        TodayEvent.GoalReached -> return@launch
       }
+      scheduler.reschedule()
     }
   }
 }

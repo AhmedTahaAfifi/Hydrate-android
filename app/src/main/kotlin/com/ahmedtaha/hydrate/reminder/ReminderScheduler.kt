@@ -1,0 +1,96 @@
+package com.ahmedtaha.hydrate.reminder
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import com.ahmedtaha.hydrate.goal.DayRecordDao
+import com.ahmedtaha.hydrate.intake.IntakeDao
+import com.ahmedtaha.hydrate.intake.IntakeRepository
+import com.ahmedtaha.hydrate.settings.Settings
+import com.ahmedtaha.hydrate.settings.SettingsRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Clock
+import java.time.Instant
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+/**
+ * Owns the single pending Reminder alarm (ADR-0004): inexact, idle-allowed, fixed request code, so
+ * every [reschedule] replaces the previous one.
+ */
+@Singleton
+class ReminderScheduler
+@Inject
+constructor(
+  @ApplicationContext private val context: Context,
+  private val repo: IntakeRepository,
+  private val intakeDao: IntakeDao,
+  private val dayRecordDao: DayRecordDao,
+  private val settings: SettingsRepository,
+  private val clock: Clock,
+) {
+  private val alarmManager = context.getSystemService(AlarmManager::class.java)
+
+  // ponytail: in memory only; app start reschedules, which repopulates it after process death.
+  private val next = MutableStateFlow<Instant?>(null)
+
+  /** The instant handed to AlarmManager, or null when no Reminder is pending. */
+  val nextReminderAt: StateFlow<Instant?> = next.asStateFlow()
+
+  /** Recomputes the next Reminder from today's Day Record and Progress; null cancels the alarm. */
+  suspend fun reschedule() {
+    val s = settings.current()
+    val at = if (s.remindersEnabled) plan(s) else null
+    if (at == null) {
+      alarmManager.cancel(alarmIntent())
+    } else {
+      alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarmIntent())
+    }
+    next.value = at
+  }
+
+  /** AlarmReceiver body: re-checks the Awake Window and Goal Reached before posting, then plans the next. */
+  suspend fun onAlarm() {
+    val s = settings.current()
+    if (s.remindersEnabled && ReminderPlanner.isInsideAwakeWindow(clock.instant(), clock.zone, s)) {
+      val (goal, progress) = today()
+      if (progress < goal) postReminder(context, goal - progress)
+    }
+    reschedule()
+  }
+
+  /** App start and every settings change; suspends while collecting, so run it in a lifecycle scope. */
+  suspend fun followSettings() {
+    settings.settings.distinctUntilChanged().collect { reschedule() }
+  }
+
+  private suspend fun plan(s: Settings): Instant? {
+    val (goal, progress) = today()
+    return ReminderPlanner.nextReminderAt(clock.instant(), clock.zone, progress, goal, s)
+  }
+
+  /** Goal source rule (DESIGN.md §2.1): today's Day Record, created if this is the day's first need. */
+  private suspend fun today(): Pair<Int, Int> {
+    val day = repo.currentDay()
+    repo.ensureDayRecord(day)
+    val goal = checkNotNull(dayRecordDao.get(day.toEpochDay())) { "missing DayRecord for $day" }.goalMl
+    return goal to intakeDao.progress(day.toEpochDay())
+  }
+
+  private fun alarmIntent(): PendingIntent =
+    PendingIntent.getBroadcast(
+      context,
+      REQUEST_CODE,
+      Intent(context, AlarmReceiver::class.java),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+  private companion object {
+    const val REQUEST_CODE = 1
+  }
+}
