@@ -43,11 +43,10 @@ class TodayContentLandscapeTest {
     rule.setContent {
       HydrateTheme {
         TodayContent(
-          state = TodayUiState(DayIntakes(day, 2500, listOf(intake)), listOf(250, 500, 750)),
+          state = TodayUiState(DayIntakes(day, 2500, listOf(intake)), listOf(250, 500, 750), showRemindersOffBanner = showRemindersOffBanner),
           celebration = 0,
           onAdd = {},
           onDelete = {},
-          showRemindersOffBanner = showRemindersOffBanner,
         )
       }
     }

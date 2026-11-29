@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.datastore.core.DataStore
+import androidx.lifecycle.SavedStateHandle
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.room.Room
@@ -69,7 +70,7 @@ class OnboardingFlowTest {
     val scheduler =
       ReminderScheduler(ApplicationProvider.getApplicationContext(), repo, db.intakeDao(), db.dayRecordDao(), settings, clock)
     val editDailyGoal = EditDailyGoal(db, repo, db.intakeDao(), db.dayRecordDao(), settings, scheduler, GoalReachedSignal())
-    viewModel = OnboardingViewModel(CompleteOnboarding(settings, editDailyGoal))
+    viewModel = OnboardingViewModel(SavedStateHandle(), CompleteOnboarding(settings, editDailyGoal))
 
     rule.setContent {
       val current by settings.settings.collectAsState(initial = null)
@@ -80,9 +81,11 @@ class OnboardingFlowTest {
             OnboardingScreen(
               viewModel = viewModel,
               // Denied: the app must still finish onboarding and stay usable.
-              permissionRequester = { onResult ->
-                permissionRequests++
-                onResult(false)
+              requestNotificationPermission = { onResult ->
+                {
+                  permissionRequests++
+                  onResult(false)
+                }
               },
             )
           },
@@ -90,6 +93,8 @@ class OnboardingFlowTest {
         )
       }
     }
+    // The gate waits for DataStore, which emits off the main thread; Compose idling doesn't cover it.
+    rule.waitUntil(5_000) { rule.onAllNodes(hasText("Weight (kg)")).fetchSemanticsNodes().isNotEmpty() }
   }
 
   @After

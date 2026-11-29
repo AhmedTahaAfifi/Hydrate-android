@@ -27,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -82,6 +83,7 @@ class ReminderSchedulerTest {
     repo = IntakeRepository(db.intakeDao(), db.dayRecordDao(), settings, clock)
     scheduler = ReminderScheduler(context, repo, db.intakeDao(), db.dayRecordDao(), settings, clock)
     recordIntake = RecordIntake(db, repo, db.intakeDao(), db.dayRecordDao(), scheduler, clock)
+    runBlocking { settings.setOnboarded(true) } // reminders are armed only after onboarding
   }
 
   @After
@@ -91,7 +93,19 @@ class ReminderSchedulerTest {
   }
 
   @Test
+  fun reschedule_beforeOnboarding_armsNothing() = runTest {
+    settings.setOnboarded(false)
+
+    scheduler.reschedule()
+
+    assertTrue(alarms.scheduledAlarms.isEmpty())
+    assertEquals(null, scheduler.nextReminderAt.value)
+    assertEquals(null, db.dayRecordDao().get(LocalDate.of(2026, 11, 28).toEpochDay()))
+  }
+
+  @Test
   fun followSettings_waitsForOnboarding() = runTest {
+    settings.setOnboarded(false)
     val follower = backgroundScope.launch(Dispatchers.Default) { scheduler.followSettings() }
     try {
       // Before onboarding nothing is armed and no Day Record is snapshotted from defaults.

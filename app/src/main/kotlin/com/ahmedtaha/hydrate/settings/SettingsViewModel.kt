@@ -54,7 +54,7 @@ constructor(
   }
 
   fun onWeightChange(weightKg: Int) {
-    require(weightKg in VALID_WEIGHT_KG) { "weight out of range: $weightKg" }
+    require(weightKg in Settings.VALID_WEIGHT_KG) { "weight out of range: $weightKg" }
     write { setWeightKg(weightKg) }
   }
 
@@ -87,7 +87,6 @@ constructor(
   }
 
   companion object {
-    val VALID_WEIGHT_KG = 20..300
     val VALID_INTERVAL_MIN = 15..240
   }
 }

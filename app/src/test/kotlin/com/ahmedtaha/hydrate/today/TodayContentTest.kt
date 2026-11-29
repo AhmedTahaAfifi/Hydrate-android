@@ -93,11 +93,10 @@ class TodayContentTest {
     rule.setContent {
       HydrateTheme {
         TodayContent(
-          state = TodayUiState(DayIntakes(day, 2500, listOf(intake)), listOf(250, 500, 750), nextReminderAt),
+          state = TodayUiState(DayIntakes(day, 2500, listOf(intake)), listOf(250, 500, 750), nextReminderAt, showRemindersOffBanner),
           celebration = 0,
           onAdd = {},
           onDelete = {},
-          showRemindersOffBanner = showRemindersOffBanner,
           onDismissRemindersBanner = onDismissBanner,
         )
       }

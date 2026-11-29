@@ -56,7 +56,7 @@
     <string name="onboarding_day_title">Your day</string>
     <string name="onboarding_day_body">Reminders only come inside your Awake Window, between wake and sleep time.</string>
     <string name="onboarding_reminders_title">Reminders</string>
-    <string name="onboarding_reminders_body">Hydrate nudges you to drink across your Awake Window. Allow notifications so Reminders can reach you.</string>
+    <string name="onboarding_reminders_body">Hydrate reminds you to drink across your Awake Window. Allow notifications so Reminders can reach you.</string>
     <string name="onboarding_reminders_enable">Turn on reminders</string>
     <string name="onboarding_goal_title">Your goal</string>
     <string name="onboarding_goal_body">Suggested from your Body Profile. Change it now or any time in Settings.</string>
@@ -64,6 +64,6 @@
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_start">Start</string>
     <string name="reminders_off_title">Reminders off</string>
-    <string name="reminders_off_body">Allow notifications and turn on Reminders in Settings to get nudges.</string>
+    <string name="reminders_off_body">Turn on Reminders in Settings and allow notifications so they can reach you.</string>
     <string name="reminders_off_dismiss">Dismiss</string>
 </resources>

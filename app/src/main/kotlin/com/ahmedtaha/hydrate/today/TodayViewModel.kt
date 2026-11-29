@@ -16,6 +16,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,8 +35,8 @@ data class TodayUiState(
   val today: DayIntakes,
   val quickAmountsMl: List<Int>,
   val nextReminderAt: Instant? = null,
-  val remindersEnabled: Boolean = true,
-  val remindersBannerDismissed: Boolean = false,
+  /** Reminders can't reach the user (off in Settings, or notifications blocked) and the banner wasn't dismissed. */
+  val showRemindersOffBanner: Boolean = false,
 )
 
 sealed interface TodayEvent {
@@ -59,17 +60,18 @@ constructor(
 
   private val day = repo.currentDayFlow()
 
+  private val notificationsAllowed = MutableStateFlow(true)
+
   /** Null while loading. */
   @OptIn(ExperimentalCoroutinesApi::class)
   val uiState: StateFlow<TodayUiState?> =
     day
       .flatMapLatest { d -> repo.observe(d).onStart { repo.ensureDayRecord(d) } }
-      .combine(settings.settings) { today, s ->
+      .combine(combine(settings.settings, notificationsAllowed, ::Pair)) { today, (s, allowed) ->
         TodayUiState(
           today,
           s.quickAmountsMl,
-          remindersEnabled = s.remindersEnabled,
-          remindersBannerDismissed = s.remindersBannerDismissed,
+          showRemindersOffBanner = !s.remindersBannerDismissed && (!s.remindersEnabled || !allowed),
         )
       }
       .combine(scheduler.nextReminderAt) { state, next -> state.copy(nextReminderAt = next) }
@@ -104,6 +106,11 @@ constructor(
       repo.delete(id)?.let { _events.send(TodayEvent.IntakeRemoved(it)) }
       scheduler.reschedule()
     }
+  }
+
+  /** The screen re-reads the platform's notification switch on every resume and reports it here. */
+  fun onNotificationsAllowedChange(allowed: Boolean) {
+    notificationsAllowed.value = allowed
   }
 
   /** The "Reminders off" banner stays dismissed for good (issue #10). */

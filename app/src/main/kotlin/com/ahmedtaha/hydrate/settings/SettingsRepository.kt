@@ -45,7 +45,11 @@ data class Settings(
   val dynamicColor: Boolean = false,
   /** The user dismissed Today's "Reminders off" banner; it stays dismissed (issue #10). */
   val remindersBannerDismissed: Boolean = false,
-)
+) {
+  companion object {
+    val VALID_WEIGHT_KG = 20..300
+  }
+}
 
 @Singleton
 class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {

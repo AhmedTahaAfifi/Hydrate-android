@@ -99,7 +99,7 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
   val resources = LocalResources.current
   var celebration by remember { mutableIntStateOf(0) }
 
-  val notificationsAllowed = rememberNotificationsAllowed()
+  ReportNotificationsAllowed(viewModel::onNotificationsAllowedChange)
 
   LaunchedEffect(viewModel) {
     var snackbarJob: Job? = null
@@ -140,8 +140,6 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
         contentPadding = padding,
         onAdd = viewModel::add,
         onDelete = viewModel::remove,
-        // Reminders can't reach the user if they're off in Settings or notifications are blocked.
-        showRemindersOffBanner = !current.remindersBannerDismissed && (!current.remindersEnabled || !notificationsAllowed),
         onDismissRemindersBanner = viewModel::dismissRemindersBanner,
       )
     }
@@ -157,7 +155,6 @@ internal fun TodayContent(
   onDelete: (Long) -> Unit,
   modifier: Modifier = Modifier,
   contentPadding: PaddingValues = PaddingValues(),
-  showRemindersOffBanner: Boolean = false,
   onDismissRemindersBanner: () -> Unit = {},
 ) {
   val today = state.today
@@ -205,7 +202,7 @@ internal fun TodayContent(
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           item { TodayHeader(today) }
-          if (showRemindersOffBanner) item { RemindersOffBanner(onDismissRemindersBanner) }
+          if (state.showRemindersOffBanner) item { RemindersOffBanner(onDismissRemindersBanner) }
           item { QuickAddRow(state.quickAmountsMl, onAdd = add, onCustom = { showCustom = true }) }
           intakeItems(today.intakes, onDelete)
         }
@@ -217,7 +214,7 @@ internal fun TodayContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         item { TodayHeader(today) }
-        if (showRemindersOffBanner) item { RemindersOffBanner(onDismissRemindersBanner) }
+        if (state.showRemindersOffBanner) item { RemindersOffBanner(onDismissRemindersBanner) }
         item {
           Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             GlassSummary(state, pulse.value)
@@ -234,16 +231,14 @@ internal fun TodayContent(
   }
 }
 
-/** Re-read on every resume: the user may have allowed notifications in system settings meanwhile. */
+/** Re-read on every resume: the user may have allowed or blocked notifications in system settings meanwhile. */
 @Composable
-private fun rememberNotificationsAllowed(): Boolean {
+private fun ReportNotificationsAllowed(onChange: (Boolean) -> Unit) {
   val context = LocalContext.current
-  var allowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
   LifecycleResumeEffect(context) {
-    allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    onChange(NotificationManagerCompat.from(context).areNotificationsEnabled())
     onPauseOrDispose {}
   }
-  return allowed
 }
 
 @Composable
@@ -430,6 +425,12 @@ private fun CustomAmountSheet(onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
   }
 }
 
+
+@Preview(showBackground = true)
+@Composable
+private fun RemindersOffBannerPreview() {
+  HydrateTheme { RemindersOffBanner(onDismiss = {}) }
+}
 
 @Preview(showBackground = true, heightDp = 844, widthDp = 390)
 @Composable

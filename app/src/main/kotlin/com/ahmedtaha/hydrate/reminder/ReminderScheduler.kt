@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 
 /**
  * Owns the single pending Reminder alarm (ADR-0004): inexact, idle-allowed, fixed request code, so
@@ -49,8 +48,10 @@ constructor(
    */
   suspend fun reschedule() {
     val s = settings.current()
+    // Nothing is armed until onboarding finishes, so no Reminder interrupts it and no Day Record
+    // snapshots the default goal; every caller (settings, Intakes, goal edits, alarms) comes here.
     val at =
-      if (s.remindersEnabled) plan(s) ?: ReminderPlanner.firstReminderOfNextDay(clock.instant(), clock.zone, s) else null
+      if (s.onboarded && s.remindersEnabled) plan(s) ?: ReminderPlanner.firstReminderOfNextDay(clock.instant(), clock.zone, s) else null
     if (at == null) {
       alarmManager.cancel(alarmIntent())
     } else {
@@ -69,13 +70,9 @@ constructor(
     reschedule()
   }
 
-  /**
-   * App start and every settings change once onboarded; suspends while collecting, so run it in a
-   * lifecycle scope. Before onboarding finishes nothing is armed, so no Reminder interrupts it and
-   * no Day Record snapshots the default goal.
-   */
+  /** App start and every settings change; suspends while collecting, so run it in a lifecycle scope. */
   suspend fun followSettings() {
-    settings.settings.filter { it.onboarded }.distinctUntilChanged().collect { reschedule() }
+    settings.settings.distinctUntilChanged().collect { reschedule() }
   }
 
   private suspend fun plan(s: Settings): Instant? {

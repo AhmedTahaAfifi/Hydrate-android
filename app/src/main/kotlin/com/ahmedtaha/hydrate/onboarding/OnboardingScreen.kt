@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,49 +39,42 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
+import com.ahmedtaha.hydrate.core.designsystem.ChipGroup
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.core.designsystem.NumberField
+import com.ahmedtaha.hydrate.core.designsystem.TimeRow
 import com.ahmedtaha.hydrate.core.designsystem.formatDigits
 import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.toIntIn
 import com.ahmedtaha.hydrate.goal.EditDailyGoal
 import com.ahmedtaha.hydrate.settings.ActivityLevel
-import com.ahmedtaha.hydrate.settings.ChipGroup
-import com.ahmedtaha.hydrate.settings.NumberField
-import com.ahmedtaha.hydrate.settings.SettingsViewModel
-import com.ahmedtaha.hydrate.settings.TimeRow
+import com.ahmedtaha.hydrate.settings.Settings
 import com.ahmedtaha.hydrate.settings.labelRes
-import com.ahmedtaha.hydrate.settings.toIntIn
 import java.time.LocalTime
 
-/** Asks for POST_NOTIFICATIONS; a seam so tests can grant or deny without a system dialog. */
-fun interface NotificationPermissionRequester {
-  fun request(onResult: (granted: Boolean) -> Unit)
-}
-
-/** Requests the permission on API 33+; older versions grant notifications at install. */
+/**
+ * Returns a request for POST_NOTIFICATIONS on API 33+ (older versions grant it at install). The
+ * result goes to the latest [onResult], and the launcher is registered under a saved key, so a
+ * result that arrives after the activity is recreated still lands.
+ */
 @Composable
-fun rememberNotificationPermissionRequester(): NotificationPermissionRequester {
-  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return remember { NotificationPermissionRequester { it(true) } }
-  var pending by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
-  val launcher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      pending?.invoke(granted)
-      pending = null
-    }
-  return remember(launcher) {
-    NotificationPermissionRequester { onResult ->
-      pending = onResult
-      launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-  }
+fun rememberNotificationPermissionRequest(onResult: (granted: Boolean) -> Unit): () -> Unit {
+  val currentOnResult by rememberUpdatedState(onResult)
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return { currentOnResult(true) }
+  val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { currentOnResult(it) }
+  return { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }
 }
 
 @Composable
 fun OnboardingScreen(
   modifier: Modifier = Modifier,
   viewModel: OnboardingViewModel = hiltViewModel(),
-  permissionRequester: NotificationPermissionRequester = rememberNotificationPermissionRequester(),
+  // A seam so tests can grant or deny without the system dialog.
+  requestNotificationPermission: @Composable (onResult: (Boolean) -> Unit) -> () -> Unit = { rememberNotificationPermissionRequest(it) },
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  // Granted or denied, onboarding carries on; denial only shows Today's banner (issue #10).
+  val requestPermission = requestNotificationPermission { viewModel.next() }
   BackHandler(enabled = state.step != OnboardingStep.entries.first()) { viewModel.back() }
   OnboardingContent(
     state = state,
@@ -91,8 +85,7 @@ fun OnboardingScreen(
     onGoalChange = viewModel::onGoalChange,
     onNext = viewModel::next,
     onSkip = viewModel::skip,
-    // Granted or denied, onboarding carries on; denial only shows Today's banner (issue #10).
-    onEnableReminders = { permissionRequester.request { viewModel.next() } },
+    onEnableReminders = requestPermission,
     modifier = modifier,
   )
 }
@@ -114,16 +107,16 @@ internal fun OnboardingContent(
   when (state.step) {
     OnboardingStep.YOU -> {
       var weightText by rememberSaveable { mutableStateOf(formatDigits(answers.weightKg)) }
-      val valid = weightText.toIntIn(SettingsViewModel.VALID_WEIGHT_KG) != null
+      val valid = weightText.toIntIn(Settings.VALID_WEIGHT_KG) != null
       StepLayout(state, primaryEnabled = valid, onPrimary = onNext, onSkip = onSkip, modifier = modifier) {
         NumberField(
           value = weightText,
           onValueChange = { text ->
             weightText = text
-            text.toIntIn(SettingsViewModel.VALID_WEIGHT_KG)?.let(onWeightChange)
+            text.toIntIn(Settings.VALID_WEIGHT_KG)?.let(onWeightChange)
           },
           label = stringResource(R.string.settings_weight_label),
-          range = SettingsViewModel.VALID_WEIGHT_KG,
+          range = Settings.VALID_WEIGHT_KG,
           errorRes = R.string.settings_weight_range_error,
           onDone = { if (valid) onNext() },
         )
@@ -190,8 +183,8 @@ private fun StepLayout(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        Text(stringResource(state.step.titleRes()), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-        Text(stringResource(state.step.bodyRes()), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(state.step.title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+        Text(stringResource(state.step.body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         fields()
       }
       Row(
@@ -203,38 +196,15 @@ private fun StepLayout(
           Text(stringResource(R.string.onboarding_skip))
         }
         Button(onClick = onPrimary, enabled = primaryEnabled, modifier = Modifier.heightIn(min = 48.dp)) {
-          Text(stringResource(state.step.primaryRes()))
+          Text(stringResource(state.step.primary))
         }
       }
     }
   }
 }
 
-private fun OnboardingStep.titleRes(): Int =
-  when (this) {
-    OnboardingStep.YOU -> R.string.onboarding_you_title
-    OnboardingStep.YOUR_DAY -> R.string.onboarding_day_title
-    OnboardingStep.REMINDERS -> R.string.onboarding_reminders_title
-    OnboardingStep.YOUR_GOAL -> R.string.onboarding_goal_title
-  }
-
-private fun OnboardingStep.bodyRes(): Int =
-  when (this) {
-    OnboardingStep.YOU -> R.string.onboarding_you_body
-    OnboardingStep.YOUR_DAY -> R.string.onboarding_day_body
-    OnboardingStep.REMINDERS -> R.string.onboarding_reminders_body
-    OnboardingStep.YOUR_GOAL -> R.string.onboarding_goal_body
-  }
-
-private fun OnboardingStep.primaryRes(): Int =
-  when (this) {
-    OnboardingStep.YOU,
-    OnboardingStep.YOUR_DAY -> R.string.onboarding_next
-    OnboardingStep.REMINDERS -> R.string.onboarding_reminders_enable
-    OnboardingStep.YOUR_GOAL -> R.string.onboarding_start
-  }
-
-@Preview(showBackground = true, heightDp = 844, widthDp = 390)
+@Preview(showBackground = true, heightDp = 844, widthDp = 390, name = "You")
+@Preview(showBackground = true, heightDp = 844, widthDp = 390, name = "Your goal")
 @Composable
 private fun OnboardingContentPreview() {
   HydrateTheme {

@@ -63,6 +63,6 @@
     <string name="onboarding_skip">تخطٍّ</string>
     <string name="onboarding_start">ابدأ</string>
     <string name="reminders_off_title">التذكيرات متوقفة</string>
-    <string name="reminders_off_body">اسمح بالإشعارات وفعّل التذكيرات من الإعدادات لتصلك التنبيهات.</string>
+    <string name="reminders_off_body">فعّل التذكيرات من الإعدادات واسمح بالإشعارات لتصلك التذكيرات.</string>
     <string name="reminders_off_dismiss">إخفاء</string>
 </resources>
