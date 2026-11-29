@@ -11,8 +11,12 @@ The period from one wake time to the next wake time; every Intake belongs to exa
 _Avoid_: Day, date, today (when the calendar day is meant)
 
 **Daily Goal**:
-The amount of water (ml) the user aims to drink in one Hydration Day. Suggested from Body Profile, editable by the user.
+The amount of water the user aims to drink in one Hydration Day (stored in ml, displayed in the user's Display Unit). Suggested from Body Profile, editable by the user.
 _Avoid_: Target, quota, limit
+
+**Display Unit**:
+The unit used to show and enter water amounts (ml or US fl oz, whole numbers); stored values stay ml.
+_Avoid_: Measurement system
 
 **Body Profile**:
 The user's weight and Activity Level, used only to suggest a Daily Goal.

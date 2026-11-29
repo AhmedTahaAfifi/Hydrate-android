@@ -79,6 +79,8 @@ constructor(
 
   fun onRemindersEnabledChange(enabled: Boolean) = write { setRemindersEnabled(enabled) }
 
+  fun onUnitChange(unit: VolumeUnit) = write { setUnit(unit) }
+
   fun onDynamicColorChange(enabled: Boolean) = write { setDynamicColor(enabled) }
 
   // Reminder reschedule follows every settings change (ReminderScheduler.followSettings).

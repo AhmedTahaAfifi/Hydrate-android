@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /**
- * Refreshes all home-screen widgets whenever hydration data, Quick Amounts, or wake time change.
+ * Refreshes all home-screen widgets whenever hydration data, Quick Amounts, wake time, or display unit change.
  *
  * Collecting Room's [androidx.room.InvalidationTracker] on `"intake"` and `"day_record"` covers
  * every entry point (Today, widget actions, notification actions, goal edits, and undo/restore) in
@@ -46,6 +46,7 @@ internal constructor(
           db.invalidationTracker.createFlow("intake", "day_record"),
           settings.settings.map { it.quickAmountsMl }.distinctUntilChanged(),
           settings.settings.map { it.wakeTime }.distinctUntilChanged(),
+          settings.settings.map { it.unit }.distinctUntilChanged(),
         )
         .collect { safeUpdate(update) }
     }

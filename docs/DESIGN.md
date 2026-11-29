@@ -115,7 +115,7 @@ Intake at instant `t` belongs to the Hydration Day whose wake time `W` satisfies
 
 Progress and Goal Reached are **derived** (`SUM(amountMl) GROUP BY hydrationDay` vs `goalMl`), never stored.
 
-**DataStore (Preferences) — settings**: `onboarded`, `weightKg`, `activityLevel`, `dailyGoalMl`, `wakeTime`, `sleepTime`, `reminderMode`, `intervalMinutes`, `remindersEnabled`, `quickAmountsMl` (default 250/500/750; first is the notification default), `unit` (ML / FL_OZ), `dynamicColor`, `remindersBannerDismissed`.
+**DataStore (Preferences) — settings**: `onboarded`, `weightKg`, `activityLevel`, `dailyGoalMl`, `wakeTime`, `sleepTime`, `reminderMode`, `intervalMinutes`, `remindersEnabled`, `quickAmountsMl` (default 250/500/750; first is the notification default), `unit` (ML / FL_OZ; US fl oz, whole numbers for display and entry), `dynamicColor`, `remindersBannerDismissed`.
 
 Backup: Auto Backup includes the Room DB and DataStore files (explicit `data_extraction_rules.xml`).
 

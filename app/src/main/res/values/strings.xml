@@ -3,42 +3,56 @@
     <string name="tab_today">Today</string>
     <string name="tab_history">History</string>
     <string name="tab_settings">Settings</string>
-    <string name="today_progress">%1$s / %2$s ml</string>
-    <string name="glass_a11y">%1$s of %2$s millilitres</string>
+    <string name="today_progress">%1$s / %2$s</string>
+    <string name="glass_a11y">%1$s of %2$s</string>
     <string name="goal_reached">Goal reached</string>
     <string name="quick_add">+%1$s</string>
     <string name="custom_amount">Custom</string>
     <string name="custom_title">Add a custom amount</string>
-    <string name="custom_label">Amount (ml)</string>
+    <string name="custom_label">Amount (%1$s)</string>
     <string name="add">Add</string>
     <string name="intakes_header">Today\'s intakes</string>
     <string name="intakes_empty">Nothing yet — tap an amount to start.</string>
-    <string name="amount_ml">%1$s ml</string>
-    <string name="intake_added">Added %1$s ml</string>
-    <string name="intake_removed">Removed %1$s ml</string>
+    <string name="volume_ml">%1$s ml</string>
+    <plurals name="volume_fl_oz">
+        <item quantity="one">%1$s fl oz</item>
+        <item quantity="other">%1$s fl oz</item>
+    </plurals>
+    <plurals name="volume_ml_spoken">
+        <item quantity="one">%1$s millilitre</item>
+        <item quantity="other">%1$s millilitres</item>
+    </plurals>
+    <plurals name="volume_fl_oz_spoken">
+        <item quantity="one">%1$s fluid ounce</item>
+        <item quantity="other">%1$s fluid ounces</item>
+    </plurals>
+    <string name="unit_ml_symbol">ml</string>
+    <string name="unit_fl_oz_symbol">fl oz</string>
+    <string name="intake_added">Added %1$s</string>
+    <string name="intake_removed">Removed %1$s</string>
     <string name="undo">Undo</string>
     <string name="delete">Delete</string>
     <string name="channel_reminders">Reminders</string>
     <string name="channel_goal_reached">Goal reached</string>
     <string name="reminder_title">Time for some water</string>
     <string-array name="reminder_lines">
-        <item>%1$s ml to go 💧</item>
-        <item>Time for a glass of water — %1$s ml to go 💧</item>
-        <item>Fresh water break — %1$s ml left 💧</item>
-        <item>Pause for some water — %1$s ml left 💧</item>
-        <item>Take a moment for water — %1$s ml remaining 💧</item>
-        <item>Hydration check: %1$s ml remaining 💧</item>
-        <item>Stay refreshed — %1$s ml left for your Daily Goal 💧</item>
-        <item>Keep it flowing — %1$s ml to go 💧</item>
+        <item>%1$s to go 💧</item>
+        <item>Time for a glass of water — %1$s to go 💧</item>
+        <item>Fresh water break — %1$s left 💧</item>
+        <item>Pause for some water — %1$s left 💧</item>
+        <item>Take a moment for water — %1$s remaining 💧</item>
+        <item>Hydration check: %1$s remaining 💧</item>
+        <item>Stay refreshed — %1$s left for your Daily Goal 💧</item>
+        <item>Keep it flowing — %1$s to go 💧</item>
     </string-array>
-    <string name="reminder_action_record">+%1$s ml</string>
+    <string name="reminder_action_record">+%1$s</string>
     <string name="reminder_action_snooze">Snooze 15 min</string>
-    <string name="reminder_added">Added %1$s ml ✓</string>
+    <string name="reminder_added">Added %1$s ✓</string>
     <string name="goal_reached_body">Nice work — you reached your Daily Goal for today 💧</string>
     <string name="next_reminder">Next reminder ~%1$s</string>
     <string name="settings_daily_goal_title">Daily Goal</string>
-    <string name="settings_daily_goal_label">Goal (ml)</string>
-    <string name="settings_ml_range_error">Enter %1$s–%2$s ml</string>
+    <string name="settings_daily_goal_label">Goal (%1$s)</string>
+    <string name="settings_volume_range_error">Enter %1$s–%2$s %3$s</string>
     <string name="settings_recalculate_from_profile">Recalculate from profile</string>
     <string name="settings_save">Save</string>
     <string name="settings_body_profile_title">Body Profile</string>
@@ -54,7 +68,8 @@
     <string name="settings_ok">OK</string>
     <string name="settings_cancel">Cancel</string>
     <string name="settings_quick_amounts_title">Quick Amounts</string>
-    <string name="settings_quick_amount_label">Quick Amount %1$s (ml)</string>
+    <string name="settings_quick_amount_label">Quick Amount %1$s (%2$s)</string>
+    <string name="settings_units_title">Units</string>
     <string name="settings_reminders_title">Reminders</string>
     <string name="settings_reminders_enabled">Reminders on</string>
     <string name="settings_reminder_mode_label">Mode</string>
@@ -92,15 +107,15 @@
     <string name="history_stat_none">—</string>
     <string name="history_empty">Your history starts today — come back tomorrow to see your Streak.</string>
     <string name="history_week_chart_title">Last 7 days</string>
-    <string name="history_week_chart_day_record">%1$s: %2$s of %3$s ml</string>
+    <string name="history_week_chart_day_record">%1$s: %2$s of %3$s</string>
     <string name="history_week_chart_day_none">%1$s: no record</string>
-    <string name="history_heatmap_cell_record">%1$s: %2$s of %3$s ml (%4$s%%)</string>
+    <string name="history_heatmap_cell_record">%1$s: %2$s of %3$s (%4$s%%)</string>
     <string name="history_heatmap_cell_none">%1$s: no record</string>
     <string name="history_day_detail_empty">No Intakes this day</string>
     <string name="widget_small_label">Hydrate (2×2)</string>
     <string name="widget_wide_label">Hydrate (4×2)</string>
     <string name="widget_small_description">Today\'s water Progress and a quick-add button</string>
     <string name="widget_wide_description">Today\'s water Progress and three Quick Amount buttons</string>
-    <string name="widget_progress_a11y">%1$s of %2$s millilitres, open Today</string>
-    <string name="widget_add_a11y">Add %1$s ml</string>
+    <string name="widget_progress_a11y">%1$s of %2$s, open Today</string>
+    <string name="widget_add_a11y">Add %1$s</string>
 </resources>

@@ -41,11 +41,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.ChipGroup
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.core.designsystem.LocalVolumeUnit
 import com.ahmedtaha.hydrate.core.designsystem.NumberField
 import com.ahmedtaha.hydrate.core.designsystem.TimeRow
+import com.ahmedtaha.hydrate.core.designsystem.VolumeField
 import com.ahmedtaha.hydrate.core.designsystem.formatDigits
 import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.mlToUnit
+import com.ahmedtaha.hydrate.core.designsystem.symbolRes
 import com.ahmedtaha.hydrate.core.designsystem.toIntIn
+import com.ahmedtaha.hydrate.core.designsystem.toMlKeeping
+import com.ahmedtaha.hydrate.core.designsystem.volumeSymbol
 import com.ahmedtaha.hydrate.goal.EditDailyGoal
 import com.ahmedtaha.hydrate.intake.RecordIntake
 import java.time.LocalTime
@@ -71,6 +77,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel =
       onReminderModeChange = viewModel::onReminderModeChange,
       onIntervalChange = viewModel::onIntervalChange,
       onRemindersEnabledChange = viewModel::onRemindersEnabledChange,
+      onUnitChange = viewModel::onUnitChange,
       onDynamicColorChange = viewModel::onDynamicColorChange,
       modifier = modifier,
     )
@@ -89,6 +96,7 @@ internal fun SettingsContent(
   onReminderModeChange: (ReminderMode) -> Unit,
   onIntervalChange: (Int) -> Unit,
   onRemindersEnabledChange: (Boolean) -> Unit,
+  onUnitChange: (VolumeUnit) -> Unit,
   onDynamicColorChange: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -122,6 +130,16 @@ internal fun SettingsContent(
       TimeRow(stringResource(R.string.settings_sleep_time), settings.sleepTime, onSleepTimeChange)
     }
     QuickAmountsSection(amountsMl = settings.quickAmountsMl, onQuickAmountsChange = onQuickAmountsChange)
+    SectionCard(title = stringResource(R.string.settings_units_title)) {
+      ChipGroup(
+        label = null,
+        options = VolumeUnit.entries,
+        selected = settings.unit,
+        onSelect = onUnitChange,
+      ) {
+        stringResource(it.symbolRes())
+      }
+    }
     RemindersSection(
       enabled = settings.remindersEnabled,
       mode = settings.reminderMode,
@@ -145,25 +163,35 @@ private fun DailyGoalSection(
   suggestedGoalMl: Int,
   onGoalChange: (Int) -> Unit,
 ) {
+  val unit = LocalVolumeUnit.current
   val focusManager = LocalFocusManager.current
-  var goalText by rememberSaveable(dailyGoalMl) { mutableStateOf(formatDigits(dailyGoalMl)) }
-  val parsedGoal = goalText.toIntIn(EditDailyGoal.VALID_GOAL_ML)
-  val canSave = parsedGoal != null && parsedGoal != dailyGoalMl
+  var goalText by rememberSaveable(dailyGoalMl, unit) { mutableStateOf(formatDigits(mlToUnit(dailyGoalMl, unit))) }
+  var recalculated by rememberSaveable(dailyGoalMl, suggestedGoalMl, unit) { mutableStateOf(false) }
+  val targetGoal =
+    if (recalculated) {
+      suggestedGoalMl
+    } else {
+      goalText.toMlKeeping(dailyGoalMl, EditDailyGoal.VALID_GOAL_ML, unit)
+    }
+  val canSave = targetGoal != null && targetGoal != dailyGoalMl
 
   fun saveGoal() {
     if (canSave) {
-      onGoalChange(parsedGoal)
+      onGoalChange(targetGoal)
       focusManager.clearFocus()
     }
   }
 
   SectionCard(title = stringResource(R.string.settings_daily_goal_title)) {
-    NumberField(
+    VolumeField(
       value = goalText,
-      onValueChange = { goalText = it },
-      label = stringResource(R.string.settings_daily_goal_label),
-      range = EditDailyGoal.VALID_GOAL_ML,
-      errorRes = R.string.settings_ml_range_error,
+      onValueChange = {
+        goalText = it
+        recalculated = false
+      },
+      label = stringResource(R.string.settings_daily_goal_label, volumeSymbol(unit)),
+      mlRange = EditDailyGoal.VALID_GOAL_ML,
+      unit = unit,
       onDone = ::saveGoal,
     )
     Row(
@@ -172,7 +200,10 @@ private fun DailyGoalSection(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       TextButton(
-        onClick = { goalText = formatDigits(suggestedGoalMl) },
+        onClick = {
+          goalText = formatDigits(mlToUnit(suggestedGoalMl, unit))
+          recalculated = true
+        },
         modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp),
       ) {
         Text(stringResource(R.string.settings_recalculate_from_profile))
@@ -237,14 +268,18 @@ private fun BodyProfileSection(
 /** Three fields; saved together on Done or focus loss once every amount is a valid Intake amount. */
 @Composable
 private fun QuickAmountsSection(amountsMl: List<Int>, onQuickAmountsChange: (List<Int>) -> Unit) {
+  val unit = LocalVolumeUnit.current
   val focusManager = LocalFocusManager.current
   // ponytail: plain remember, so an unsaved or invalid edit is lost on rotation; rememberSaveable with a list Saver if that bites.
-  val texts = remember(amountsMl) { amountsMl.map { mutableStateOf(formatDigits(it)) } }
+  val texts = remember(amountsMl, unit) { amountsMl.map { mutableStateOf(formatDigits(mlToUnit(it, unit))) } }
   // Done clears focus, which commits again before DataStore echoes the new amounts back.
-  var submitted by remember(amountsMl) { mutableStateOf<List<Int>?>(null) }
+  var submitted by remember(amountsMl, unit) { mutableStateOf<List<Int>?>(null) }
 
   fun commit() {
-    val parsed = texts.map { t -> t.value.toIntIn(RecordIntake.VALID_AMOUNT_ML) ?: return }
+    val parsed =
+      texts.mapIndexed { i, t ->
+        t.value.toMlKeeping(amountsMl[i], RecordIntake.VALID_AMOUNT_ML, unit) ?: return
+      }
     if (parsed != amountsMl && parsed != submitted) {
       submitted = parsed
       onQuickAmountsChange(parsed)
@@ -253,12 +288,12 @@ private fun QuickAmountsSection(amountsMl: List<Int>, onQuickAmountsChange: (Lis
 
   SectionCard(title = stringResource(R.string.settings_quick_amounts_title)) {
     texts.forEachIndexed { i, text ->
-      NumberField(
+      VolumeField(
         value = text.value,
         onValueChange = { text.value = it },
-        label = stringResource(R.string.settings_quick_amount_label, formatNumber(i + 1)),
-        range = RecordIntake.VALID_AMOUNT_ML,
-        errorRes = R.string.settings_ml_range_error,
+        label = stringResource(R.string.settings_quick_amount_label, formatNumber(i + 1), volumeSymbol(unit)),
+        mlRange = RecordIntake.VALID_AMOUNT_ML,
+        unit = unit,
         onDone = {
           commit()
           focusManager.clearFocus()
@@ -361,6 +396,7 @@ private fun SettingsContentPreview() {
       onReminderModeChange = {},
       onIntervalChange = {},
       onRemindersEnabledChange = {},
+      onUnitChange = {},
       onDynamicColorChange = {},
     )
   }

@@ -21,6 +21,7 @@ import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.goal.DayRecordProgress
 import com.ahmedtaha.hydrate.intake.IntakeEntity
 import com.ahmedtaha.hydrate.intake.IntakeSource
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -106,7 +107,7 @@ class HistoryContentTest {
     }
 
     val cellDescription =
-      "${targetDay.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))}: 2,000 of 2,500 ml (80%)"
+      "${targetDay.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))}: 2,000 of 2,500 millilitres (80%)"
     rule.onNodeWithContentDescription(cellDescription).performScrollTo().performClick()
 
     assertEquals(targetDay, selected)
@@ -131,7 +132,7 @@ class HistoryContentTest {
       Instant.ofEpochMilli(intake.recordedAt)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-    val cellDescription = "$dateHeader: 350 of 2,500 ml (14%)"
+    val cellDescription = "$dateHeader: 350 of 2,500 millilitres (14%)"
 
     rule.setContent {
       HydrateTheme {
@@ -245,7 +246,7 @@ class HistoryContentTest {
     rule
       .onNode(
         hasClickAction().not() and
-          hasContentDescription("2,000 of 2,500 ml", substring = true)
+          hasContentDescription("2,000 of 2,500 millilitres", substring = true)
       )
       .performScrollTo()
       .assertIsDisplayed()
@@ -304,5 +305,38 @@ class HistoryContentTest {
     targetNode.assertHasClickAction().assertIsSelected()
 
     rule.onNodeWithContentDescription(futureDate, substring = true).performScrollTo().assertHasNoClickAction()
+  }
+
+  @Test
+  fun flOzUnit_displaysStatsAndSpokenChartDescriptionsInFluidOunces() {
+    val today = LocalDate.of(2026, 11, 29)
+    val bestDate = LocalDate.of(2026, 11, 26)
+    val days = listOf(DayRecordProgress(bestDate.toEpochDay(), goalMl = 2500, progressMl = 2000))
+
+    rule.setContent {
+      HydrateTheme(unit = VolumeUnit.FL_OZ) {
+        HistoryContent(
+          HistoryUiState(
+            stats =
+              HistoryStats(
+                streak = 3,
+                sevenDayAverageMl = 2350,
+                bestDay = BestDay(bestDate, progressMl = 2900, goalMl = 2500),
+              ),
+            today = today,
+            days = days,
+          )
+        )
+      }
+    }
+
+    rule.onNodeWithText("79 fl oz").assertIsDisplayed()
+    rule.onNodeWithText("98 fl oz · ${bestDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))}").assertIsDisplayed()
+    rule
+      .onNode(hasClickAction().not() and hasContentDescription("68 of 85 fluid ounces", substring = true))
+      .performScrollTo()
+      .assertIsDisplayed()
+    val cellDescription = "${bestDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))}: 68 of 85 fluid ounces (80%)"
+    rule.onNodeWithContentDescription(cellDescription).performScrollTo().assertIsDisplayed()
   }
 }

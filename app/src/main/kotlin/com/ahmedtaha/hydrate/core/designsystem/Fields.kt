@@ -39,11 +39,26 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ahmedtaha.hydrate.R
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /** Parses locale digits and keeps the value only inside [range]. */
 internal fun String.toIntIn(range: IntRange): Int? = parseDigits(this)?.takeIf { it in range }
+
+/** Parses locale digits in [unit], converts to ml, and keeps the result only inside [mlRange]. */
+internal fun String.toMlIn(mlRange: IntRange, unit: VolumeUnit): Int? =
+  parseDigits(this)?.let { unitToMl(it, unit) }?.takeIf { it in mlRange }
+
+/**
+ * Parses locale digits in [unit] and keeps the result inside [mlRange], returning [originalMl]
+ * unchanged when the entered digits still match [originalMl]'s displayed value.
+ */
+internal fun String.toMlKeeping(originalMl: Int, mlRange: IntRange, unit: VolumeUnit): Int? {
+  val digits = parseDigits(this) ?: return null
+  if (digits == mlToUnit(originalMl, unit)) return originalMl
+  return unitToMl(digits, unit).takeIf { it in mlRange }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,18 +119,67 @@ internal fun NumberField(
   modifier: Modifier = Modifier,
 ) {
   val invalid = value.isNotEmpty() && value.toIntIn(range) == null
+  DigitsField(
+    value = value,
+    onValueChange = onValueChange,
+    label = label,
+    maxLength = range.last.toString().length,
+    invalid = invalid,
+    errorText = stringResource(errorRes, formatNumber(range.first), formatNumber(range.last)),
+    onDone = onDone,
+    modifier = modifier,
+  )
+}
+
+/** Volume digits field converting whole [unit] values to ml and checking [mlRange]. */
+@Composable
+internal fun VolumeField(
+  value: String,
+  onValueChange: (String) -> Unit,
+  label: String,
+  mlRange: IntRange,
+  unit: VolumeUnit,
+  onDone: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val displayRange = mlRange.inUnit(unit)
+  val invalid = value.isNotEmpty() && value.toMlIn(mlRange, unit) == null
+  DigitsField(
+    value = value,
+    onValueChange = onValueChange,
+    label = label,
+    maxLength = displayRange.last.toString().length,
+    invalid = invalid,
+    errorText =
+      stringResource(
+        R.string.settings_volume_range_error,
+        formatNumber(displayRange.first),
+        formatNumber(displayRange.last),
+        volumeSymbol(unit),
+      ),
+    onDone = onDone,
+    modifier = modifier,
+  )
+}
+
+@Composable
+private fun DigitsField(
+  value: String,
+  onValueChange: (String) -> Unit,
+  label: String,
+  maxLength: Int,
+  invalid: Boolean,
+  errorText: String,
+  onDone: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
   OutlinedTextField(
     value = value,
-    onValueChange = { new -> onValueChange(new.filter(Char::isDigit).take(range.last.toString().length)) },
+    onValueChange = { new -> onValueChange(new.filter(Char::isDigit).take(maxLength)) },
     label = { Text(label) },
     singleLine = true,
     isError = invalid,
-    supportingText =
-      if (invalid) {
-        { Text(stringResource(errorRes, formatNumber(range.first), formatNumber(range.last))) }
-      } else {
-        null
-      },
+    supportingText = if (invalid) ({ Text(errorText) }) else null,
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
     keyboardActions = KeyboardActions(onDone = { onDone() }),
     modifier = modifier.fillMaxWidth(),
@@ -125,14 +189,14 @@ internal fun NumberField(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> ChipGroup(
-  label: String,
+  label: String?,
   options: List<T>,
   selected: T,
   onSelect: (T) -> Unit,
   optionLabel: @Composable (T) -> String,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    FieldLabel(label)
+    if (label != null) FieldLabel(label)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       options.forEach { option ->
         FilterChip(

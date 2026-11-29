@@ -13,6 +13,7 @@ import com.ahmedtaha.hydrate.intake.IntakeSource
 import com.ahmedtaha.hydrate.intake.RecordIntake
 import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import com.ahmedtaha.hydrate.settings.SettingsRepository
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
@@ -112,6 +113,10 @@ class WidgetRefresherTest {
 
     settings.setWakeTime(LocalTime.of(8, 0))
     awaitCountAbove(beforeWakeTime)
+    val beforeUnit = awaitQuiet()
+
+    settings.setUnit(VolumeUnit.FL_OZ)
+    awaitCountAbove(beforeUnit)
   }
 
   @Test

@@ -41,11 +41,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.ChipGroup
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.core.designsystem.LocalVolumeUnit
 import com.ahmedtaha.hydrate.core.designsystem.NumberField
 import com.ahmedtaha.hydrate.core.designsystem.TimeRow
+import com.ahmedtaha.hydrate.core.designsystem.VolumeField
 import com.ahmedtaha.hydrate.core.designsystem.formatDigits
 import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.mlToUnit
 import com.ahmedtaha.hydrate.core.designsystem.toIntIn
+import com.ahmedtaha.hydrate.core.designsystem.toMlKeeping
+import com.ahmedtaha.hydrate.core.designsystem.volumeSymbol
 import com.ahmedtaha.hydrate.goal.EditDailyGoal
 import com.ahmedtaha.hydrate.settings.ActivityLevel
 import com.ahmedtaha.hydrate.settings.Settings
@@ -139,21 +144,22 @@ internal fun OnboardingContent(
     OnboardingStep.REMINDERS ->
       StepLayout(state, primaryEnabled = true, onPrimary = onEnableReminders, onSkip = onSkip, modifier = modifier) {}
     OnboardingStep.YOUR_GOAL -> {
-      var goalText by rememberSaveable { mutableStateOf(formatDigits(answers.resolvedGoalMl)) }
-      val goal = goalText.toIntIn(EditDailyGoal.VALID_GOAL_ML)
+      val unit = LocalVolumeUnit.current
+      var goalText by rememberSaveable(answers.resolvedGoalMl, unit) { mutableStateOf(formatDigits(mlToUnit(answers.resolvedGoalMl, unit))) }
+      val goal = goalText.toMlKeeping(answers.resolvedGoalMl, EditDailyGoal.VALID_GOAL_ML, unit)
       val start = {
         if (goal != null) {
-          onGoalChange(goal)
+          if (goal != answers.resolvedGoalMl) onGoalChange(goal)
           onNext()
         }
       }
       StepLayout(state, primaryEnabled = goal != null && !state.finishing, onPrimary = start, onSkip = onSkip, modifier = modifier) {
-        NumberField(
+        VolumeField(
           value = goalText,
           onValueChange = { goalText = it },
-          label = stringResource(R.string.settings_daily_goal_label),
-          range = EditDailyGoal.VALID_GOAL_ML,
-          errorRes = R.string.settings_ml_range_error,
+          label = stringResource(R.string.settings_daily_goal_label, volumeSymbol(unit)),
+          mlRange = EditDailyGoal.VALID_GOAL_ML,
+          unit = unit,
           onDone = start,
         )
       }

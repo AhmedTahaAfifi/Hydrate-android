@@ -40,10 +40,12 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.ahmedtaha.hydrate.MainActivity
 import com.ahmedtaha.hydrate.R
-import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.formatUnitNumber
+import com.ahmedtaha.hydrate.core.designsystem.formatVolume
 import com.ahmedtaha.hydrate.goal.isGoalReached
 import com.ahmedtaha.hydrate.intake.IntakeRepository
 import com.ahmedtaha.hydrate.settings.SettingsRepository
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -62,11 +64,12 @@ data class WaterWidgetState(
   val progressMl: Int,
   val goalMl: Int,
   val quickAmountsMl: List<Int>,
+  val unit: VolumeUnit,
 )
 
 /**
  * Streams the current Hydration Day's Progress, Day Record goal (never the Daily Goal setting),
- * and Quick Amounts so live Glance sessions recompose immediately on changes and wake-time rollover.
+ * Quick Amounts, and display unit so live Glance sessions recompose immediately on changes and wake-time rollover.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun widgetState(
@@ -80,11 +83,12 @@ internal fun widgetState(
         emitAll(repo.observe(day))
       }
     }
-    .combine(settings.settings.map { it.quickAmountsMl }.distinctUntilChanged()) { dayIntakes, quickAmounts ->
+    .combine(settings.settings.map { it.quickAmountsMl to it.unit }.distinctUntilChanged()) { dayIntakes, (quickAmounts, unit) ->
       WaterWidgetState(
         progressMl = dayIntakes.progressMl,
         goalMl = dayIntakes.goalMl,
         quickAmountsMl = quickAmounts,
+        unit = unit,
       )
     }
 
@@ -96,10 +100,12 @@ internal suspend fun loadWaterWidgetState(
   val day = repo.currentDay()
   repo.ensureDayRecord(day)
   val dayIntakes = repo.observe(day).first()
+  val current = settings.current()
   return WaterWidgetState(
     progressMl = dayIntakes.progressMl,
     goalMl = dayIntakes.goalMl,
-    quickAmountsMl = settings.current().quickAmountsMl,
+    quickAmountsMl = current.quickAmountsMl,
+    unit = current.unit,
   )
 }
 
@@ -148,10 +154,12 @@ internal fun WaterWidgetContent(
   showAllQuickAmounts: Boolean,
 ) {
   val context = LocalContext.current
-  val progressFormatted = formatNumber(state.progressMl)
-  val goalFormatted = formatNumber(state.goalMl)
-  val progressLabel = context.getString(R.string.today_progress, progressFormatted, goalFormatted)
-  val progressA11y = context.getString(R.string.widget_progress_a11y, progressFormatted, goalFormatted)
+  val resources = context.resources
+  val unit = state.unit
+  val progressFormatted = formatUnitNumber(state.progressMl, unit)
+  val progressLabel = context.getString(R.string.today_progress, progressFormatted, formatVolume(resources, state.goalMl, unit))
+  val progressA11y =
+    context.getString(R.string.widget_progress_a11y, progressFormatted, formatVolume(resources, state.goalMl, unit, spoken = true))
   val goalReached = state.goalMl > 0 && isGoalReached(state.progressMl, state.goalMl)
   val progressFraction =
     if (state.goalMl > 0) (state.progressMl.toFloat() / state.goalMl).coerceIn(0f, 1f) else 0f
@@ -201,9 +209,8 @@ internal fun WaterWidgetContent(
     ) {
       amounts.forEachIndexed { index, amountMl ->
         if (index > 0) Spacer(GlanceModifier.width(6.dp))
-        val formattedAmount = formatNumber(amountMl)
-        val buttonLabel = context.getString(R.string.quick_add, formattedAmount)
-        val buttonA11y = context.getString(R.string.widget_add_a11y, formattedAmount)
+        val buttonLabel = context.getString(R.string.quick_add, formatUnitNumber(amountMl, unit))
+        val buttonA11y = context.getString(R.string.widget_add_a11y, formatVolume(resources, amountMl, unit, spoken = true))
         Button(
           text = buttonLabel,
           onClick =

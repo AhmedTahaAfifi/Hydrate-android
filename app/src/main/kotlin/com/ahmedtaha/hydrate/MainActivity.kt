@@ -9,12 +9,15 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.core.designsystem.defaultVolumeUnit
 import com.ahmedtaha.hydrate.navigation.AppGate
 import com.ahmedtaha.hydrate.navigation.HydrateNavigation
 import com.ahmedtaha.hydrate.onboarding.OnboardingScreen
 import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import com.ahmedtaha.hydrate.settings.SettingsRepository
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -29,11 +32,19 @@ class MainActivity : ComponentActivity() {
     // Application.onCreate so Robolectric tests don't run it against the real graph.
     lifecycleScope.launch { scheduler.followSettings() }
     enableEdgeToEdge()
+    val onboardingUnit = defaultVolumeUnit(Locale.getDefault())
     setContent {
       // Null until DataStore loads; AppGate composes nothing until then, so no screen flashes.
       val current by remember { settings.settings }.collectAsStateWithLifecycle(initialValue = null)
-      HydrateTheme(dynamicColor = current?.dynamicColor == true) {
-        AppGate(onboarded = current?.onboarded, onboarding = { OnboardingScreen() }, app = { HydrateNavigation() })
+      val loadedSettings = current
+      val unit =
+        when {
+          loadedSettings == null -> VolumeUnit.ML
+          loadedSettings.onboarded -> loadedSettings.unit
+          else -> onboardingUnit
+        }
+      HydrateTheme(dynamicColor = loadedSettings?.dynamicColor == true, unit = unit) {
+        AppGate(onboarded = loadedSettings?.onboarded, onboarding = { OnboardingScreen() }, app = { HydrateNavigation() })
       }
     }
   }

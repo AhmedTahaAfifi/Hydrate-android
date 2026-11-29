@@ -75,7 +75,7 @@ constructor(
     val now = clock.instant()
     if (s.remindersEnabled && ReminderPlanner.isInsideAwakeWindow(now, clock.zone, s)) {
       val (goal, progress) = today()
-      if (progress < goal) postReminder(context, goal - progress, s.quickAmountsMl.first(), now)
+      if (progress < goal) postReminder(context, goal - progress, s.quickAmountsMl.first(), s.unit, now)
     }
     reschedule()
   }
