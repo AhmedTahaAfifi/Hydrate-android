@@ -6,11 +6,15 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -53,8 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -146,7 +151,6 @@ internal fun TodayContent(
 ) {
   val today = state.today
   val haptic = LocalHapticFeedback.current
-  val reached = today.goalReached
   val reduceMotion = rememberReducedMotion()
 
   // Coral pulse ×3 + strong haptic on Goal Reached (Motion spec #5).
@@ -170,104 +174,147 @@ internal fun TodayContent(
     onAdd(ml)
   }
 
-  LazyColumn(
-    modifier = modifier.fillMaxSize(),
-    contentPadding = PaddingValues(
-      start = 24.dp,
-      end = 24.dp,
-      top = contentPadding.calculateTopPadding() + 28.dp,
-      bottom = contentPadding.calculateBottomPadding() + 24.dp,
-    ),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    item {
-      Column(Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
-        Text(
-          today.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-    item {
-      Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val progress = formatNumber(today.progressMl)
-        val goal = formatNumber(today.goalMl)
-        WaterGlass(
-          progress = today.progressMl.toFloat() / today.goalMl,
-          contentDescription = stringResource(R.string.glass_a11y, progress, goal),
-          pulse = pulse.value,
-        )
-        Spacer(Modifier.height(14.dp))
-        Text(
-          stringResource(R.string.today_progress, progress, goal),
-          style = MaterialTheme.typography.headlineMedium,
-          fontWeight = FontWeight.ExtraBold,
-          color = if (reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-        )
-        if (reached) {
-          Text(
-            stringResource(R.string.goal_reached),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.tertiary,
-          )
+  val top = contentPadding.calculateTopPadding()
+  val bottom = contentPadding.calculateBottomPadding()
+  BoxWithConstraints(modifier.fillMaxSize()) {
+    // Wide and short (a phone in landscape): the glass alone would fill the first screen and push
+    // the Quick Amounts out of view, so it sits beside the list, scaled to the height.
+    if (maxWidth > maxHeight && maxHeight < 480.dp) {
+      Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(
+          Modifier.weight(1f).fillMaxHeight().padding(top = top + 16.dp, bottom = bottom + 16.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.Center,
+        ) {
+          GlassSummary(state, pulse.value, glassModifier = Modifier.weight(1f, fill = false).aspectRatio(GLASS_ASPECT))
         }
-        val next = state.nextReminderAt
-        if (!reached && next != null) {
-          Text(
-            stringResource(R.string.next_reminder, next.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+        LazyColumn(
+          Modifier.weight(1f).fillMaxHeight(),
+          contentPadding = PaddingValues(top = top + 16.dp, bottom = bottom + 16.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          item { TodayHeader(today) }
+          item { QuickAddRow(state.quickAmountsMl, onAdd = add, onCustom = { showCustom = true }) }
+          intakeItems(today.intakes, onDelete)
         }
       }
-    }
-    item {
-      Row(
-        Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    } else {
+      LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = top + 28.dp, bottom = bottom + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        state.quickAmountsMl.forEach { ml ->
-          FilledTonalButton(
-            onClick = { add(ml) },
-            modifier = Modifier.heightIn(min = 48.dp),
-            shape = MaterialTheme.shapes.medium,
-            colors = ButtonDefaults.filledTonalButtonColors(
-              containerColor = MaterialTheme.colorScheme.primaryContainer,
-              contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-          ) {
-            Text(stringResource(R.string.quick_add, formatNumber(ml)), fontWeight = FontWeight.Bold)
+        item { TodayHeader(today) }
+        item {
+          Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            GlassSummary(state, pulse.value)
           }
         }
-        OutlinedButton(onClick = { showCustom = true }, modifier = Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
-          Text(stringResource(R.string.custom_amount), fontWeight = FontWeight.Bold)
-        }
+        item { QuickAddRow(state.quickAmountsMl, onAdd = add, onCustom = { showCustom = true }) }
+        intakeItems(today.intakes, onDelete)
       }
     }
-    item {
-      Text(
-        stringResource(R.string.intakes_header),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-    if (today.intakes.isEmpty()) {
-      item {
-        Text(
-          stringResource(R.string.intakes_empty),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-    items(today.intakes, key = { it.id }) { intake -> IntakeRow(intake, onDelete = { onDelete(intake.id) }, modifier = Modifier.animateItem()) }
   }
 
   if (showCustom) {
     CustomAmountSheet(onDismiss = { showCustom = false }, onAdd = { ml -> showCustom = false; add(ml) })
   }
+}
+
+private const val GLASS_ASPECT = 180f / 250f // WaterGlass's native size
+
+@Composable
+private fun TodayHeader(today: DayIntakes) {
+  Column(Modifier.fillMaxWidth()) {
+    Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+    Text(
+      today.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+/** Glass, Progress and Goal Reached / next Reminder line; [glassModifier] lets landscape scale the glass. */
+@Composable
+private fun ColumnScope.GlassSummary(state: TodayUiState, pulse: Float, glassModifier: Modifier = Modifier) {
+  val today = state.today
+  val reached = today.goalReached
+  val progress = formatNumber(today.progressMl)
+  val goal = formatNumber(today.goalMl)
+  WaterGlass(
+    modifier = glassModifier,
+    progress = today.progressMl.toFloat() / today.goalMl,
+    contentDescription = stringResource(R.string.glass_a11y, progress, goal),
+    pulse = pulse,
+  )
+  Spacer(Modifier.height(14.dp))
+  Text(
+    stringResource(R.string.today_progress, progress, goal),
+    style = MaterialTheme.typography.headlineMedium,
+    fontWeight = FontWeight.ExtraBold,
+    color = if (reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+  )
+  if (reached) {
+    Text(
+      stringResource(R.string.goal_reached),
+      style = MaterialTheme.typography.titleSmall,
+      color = MaterialTheme.colorScheme.tertiary,
+    )
+  }
+  val next = state.nextReminderAt
+  if (!reached && next != null) {
+    Text(
+      stringResource(R.string.next_reminder, next.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+@Composable
+private fun QuickAddRow(amountsMl: List<Int>, onAdd: (Int) -> Unit, onCustom: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().padding(vertical = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+  ) {
+    amountsMl.forEach { ml ->
+      FilledTonalButton(
+        onClick = { onAdd(ml) },
+        modifier = Modifier.heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.filledTonalButtonColors(
+          containerColor = MaterialTheme.colorScheme.primaryContainer,
+          contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+      ) {
+        Text(stringResource(R.string.quick_add, formatNumber(ml)), fontWeight = FontWeight.Bold)
+      }
+    }
+    OutlinedButton(onClick = onCustom, modifier = Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
+      Text(stringResource(R.string.custom_amount), fontWeight = FontWeight.Bold)
+    }
+  }
+}
+
+private fun LazyListScope.intakeItems(intakes: List<IntakeEntity>, onDelete: (Long) -> Unit) {
+  item {
+    Text(
+      stringResource(R.string.intakes_header),
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+  if (intakes.isEmpty()) {
+    item {
+      Text(
+        stringResource(R.string.intakes_empty),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+  items(intakes, key = { it.id }) { intake -> IntakeRow(intake, onDelete = { onDelete(intake.id) }, modifier = Modifier.animateItem()) }
 }
 
 @Composable
