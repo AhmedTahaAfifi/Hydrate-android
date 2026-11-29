@@ -7,8 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.Button
-import androidx.glance.ButtonDefaults
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -25,6 +23,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -37,6 +36,7 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.ahmedtaha.hydrate.MainActivity
 import com.ahmedtaha.hydrate.R
@@ -76,11 +76,11 @@ internal fun widgetState(
   repo: IntakeRepository,
   settings: SettingsRepository,
 ): Flow<WaterWidgetState> =
-  repo.currentDayFlow()
-    .flatMapLatest { day ->
+  repo.currentHydrationDayFlow()
+    .flatMapLatest { hydrationDay ->
       flow {
-        repo.ensureDayRecord(day)
-        emitAll(repo.observe(day))
+        repo.ensureDayRecord(hydrationDay)
+        emitAll(repo.observe(hydrationDay))
       }
     }
     .combine(settings.settings.map { it.quickAmountsMl to it.unit }.distinctUntilChanged()) { dayIntakes, (quickAmounts, unit) ->
@@ -97,9 +97,9 @@ internal suspend fun loadWaterWidgetState(
   repo: IntakeRepository,
   settings: SettingsRepository,
 ): WaterWidgetState {
-  val day = repo.currentDay()
-  repo.ensureDayRecord(day)
-  val dayIntakes = repo.observe(day).first()
+  val hydrationDay = repo.currentHydrationDay()
+  repo.ensureDayRecord(hydrationDay)
+  val dayIntakes = repo.observe(hydrationDay).first()
   val current = settings.current()
   return WaterWidgetState(
     progressMl = dayIntakes.progressMl,
@@ -192,7 +192,7 @@ internal fun WaterWidgetContent(
             fontSize = if (showAllQuickAmounts) 18.sp else 16.sp,
             fontWeight = FontWeight.Bold,
           ),
-        maxLines = 1,
+        maxLines = 2,
       )
       Spacer(GlanceModifier.height(6.dp))
       LinearProgressIndicator(
@@ -211,24 +211,34 @@ internal fun WaterWidgetContent(
         if (index > 0) Spacer(GlanceModifier.width(6.dp))
         val buttonLabel = context.getString(R.string.quick_add, formatUnitNumber(amountMl, unit))
         val buttonA11y = context.getString(R.string.widget_add_a11y, formatVolume(resources, amountMl, unit, spoken = true))
-        Button(
-          text = buttonLabel,
-          onClick =
-            actionRunCallback<RecordIntakeAction>(
-              actionParametersOf(RecordIntakeAction.AMOUNT_KEY to amountMl)
-            ),
+        Box(
           modifier =
             GlanceModifier
               .defaultWeight()
-              .height(48.dp)
+              .cornerRadius(24.dp)
+              .background(GlanceTheme.colors.primaryContainer)
+              .clickable(
+                actionRunCallback<RecordIntakeAction>(
+                  actionParametersOf(RecordIntakeAction.AMOUNT_KEY to amountMl)
+                )
+              )
               .semantics { contentDescription = buttonA11y },
-          colors =
-            ButtonDefaults.buttonColors(
-              backgroundColor = GlanceTheme.colors.primaryContainer,
-              contentColor = GlanceTheme.colors.onPrimaryContainer,
-            ),
-          maxLines = 1,
-        )
+          contentAlignment = Alignment.Center,
+        ) {
+          // Glance has no heightIn; an empty 48 dp spacer enforces the touch target floor while letting 200% text grow.
+          Spacer(GlanceModifier.height(48.dp))
+          Text(
+            text = buttonLabel,
+            style =
+              TextStyle(
+                color = GlanceTheme.colors.onPrimaryContainer,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+              ),
+            maxLines = 2,
+            modifier = GlanceModifier.padding(horizontal = 6.dp, vertical = 6.dp),
+          )
+        }
       }
     }
   }

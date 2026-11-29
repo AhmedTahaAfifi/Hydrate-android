@@ -83,7 +83,7 @@ class HistoryViewModelTest {
   }
 
   @Test
-  fun selectDay_loadsIntakesEvenWithoutDayRecord_andSecondTapClearsSelection() = runTest {
+  fun selectHydrationDay_loadsIntakesEvenWithoutDayRecord_andSecondTapClearsSelection() = runTest {
     val withRecord = today.minusDays(2)
     val withoutRecord = today.minusDays(1)
     db.dayRecordDao().insertIfAbsent(DayRecordEntity(withRecord.toEpochDay(), 2500))
@@ -98,19 +98,19 @@ class HistoryViewModelTest {
     val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
     val initial = vm.uiState.filterNotNull().first()
-    assertNull(initial.selectedDay)
+    assertNull(initial.selectedHydrationDay)
     assertEquals(emptyList<IntakeEntity>(), initial.selectedIntakes)
 
-    vm.selectDay(withRecord)
-    val firstSelected = vm.uiState.filterNotNull().first { it.selectedDay == withRecord && it.selectedIntakes.isNotEmpty() }
+    vm.selectHydrationDay(withRecord)
+    val firstSelected = vm.uiState.filterNotNull().first { it.selectedHydrationDay == withRecord && it.selectedIntakes.isNotEmpty() }
     assertEquals(listOf(400), firstSelected.selectedIntakes.map { it.amountMl })
 
-    vm.selectDay(withoutRecord)
-    val secondSelected = vm.uiState.filterNotNull().first { it.selectedDay == withoutRecord && it.selectedIntakes.isNotEmpty() }
+    vm.selectHydrationDay(withoutRecord)
+    val secondSelected = vm.uiState.filterNotNull().first { it.selectedHydrationDay == withoutRecord && it.selectedIntakes.isNotEmpty() }
     assertEquals(listOf(300), secondSelected.selectedIntakes.map { it.amountMl })
 
-    vm.selectDay(withoutRecord)
-    val cleared = vm.uiState.filterNotNull().first { it.selectedDay == null }
+    vm.selectHydrationDay(withoutRecord)
+    val cleared = vm.uiState.filterNotNull().first { it.selectedHydrationDay == null }
     assertEquals(emptyList<IntakeEntity>(), cleared.selectedIntakes)
 
     job.cancel()
@@ -129,20 +129,20 @@ class HistoryViewModelTest {
     val vm = HistoryViewModel(repo)
     val job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
 
-    vm.uiState.filterNotNull().first { it.today == LocalDate.of(2026, 11, 30) }
-    vm.selectDay(novemberDay)
-    val selected = vm.uiState.filterNotNull().first { it.selectedDay == novemberDay && it.selectedIntakes.isNotEmpty() }
+    vm.uiState.filterNotNull().first { it.currentHydrationDay == LocalDate.of(2026, 11, 30) }
+    vm.selectHydrationDay(novemberDay)
+    val selected = vm.uiState.filterNotNull().first { it.selectedHydrationDay == novemberDay && it.selectedIntakes.isNotEmpty() }
     assertEquals(listOf(250), selected.selectedIntakes.map { it.amountMl })
 
     // Moving wake time to 07:00 rolls the active Hydration Day into Dec 1 -> clears the November selection.
     settings.setWakeTime(LocalTime.of(7, 0))
-    val rolledOver = vm.uiState.filterNotNull().first { it.today == LocalDate.of(2026, 12, 1) && it.selectedDay == null }
+    val rolledOver = vm.uiState.filterNotNull().first { it.currentHydrationDay == LocalDate.of(2026, 12, 1) && it.selectedHydrationDay == null }
     assertEquals(emptyList<IntakeEntity>(), rolledOver.selectedIntakes)
 
     // Moving wake time back to 09:00 must not revive the cleared selection.
     settings.setWakeTime(LocalTime.of(9, 0))
-    val backToNov = vm.uiState.filterNotNull().first { it.today == LocalDate.of(2026, 11, 30) }
-    assertNull(backToNov.selectedDay)
+    val backToNov = vm.uiState.filterNotNull().first { it.currentHydrationDay == LocalDate.of(2026, 11, 30) }
+    assertNull(backToNov.selectedHydrationDay)
 
     job.cancel()
   }

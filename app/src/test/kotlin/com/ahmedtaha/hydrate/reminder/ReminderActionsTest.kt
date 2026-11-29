@@ -96,7 +96,7 @@ class ReminderActionsTest {
 
     actions.record(250)
 
-    val intake = db.intakeDao().observeDay(LocalDate.of(2026, 11, 28).toEpochDay()).first().single()
+    val intake = db.intakeDao().observeHydrationDay(LocalDate.of(2026, 11, 28).toEpochDay()).first().single()
     assertEquals(250, intake.amountMl)
     assertEquals(IntakeSource.NOTIFICATION, intake.source)
     assertTrue(alarms.scheduledAlarms.single().triggerAtMs > before)
@@ -118,7 +118,7 @@ class ReminderActionsTest {
   fun record_invalidAmount_recordsNothing() = runTest {
     actions.record(0)
 
-    assertTrue(db.intakeDao().observeDay(LocalDate.of(2026, 11, 28).toEpochDay()).first().isEmpty())
+    assertTrue(db.intakeDao().observeHydrationDay(LocalDate.of(2026, 11, 28).toEpochDay()).first().isEmpty())
   }
 
   @Test

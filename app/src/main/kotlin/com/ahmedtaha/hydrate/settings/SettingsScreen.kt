@@ -33,12 +33,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
+import com.ahmedtaha.hydrate.core.designsystem.ActionButtonRow
 import com.ahmedtaha.hydrate.core.designsystem.ChipGroup
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.core.designsystem.LocalVolumeUnit
@@ -113,6 +116,7 @@ internal fun SettingsContent(
       stringResource(R.string.tab_settings),
       style = MaterialTheme.typography.headlineMedium,
       fontWeight = FontWeight.ExtraBold,
+      modifier = Modifier.semantics { heading() },
     )
     DailyGoalSection(
       dailyGoalMl = state.dailyGoalMl,
@@ -194,28 +198,28 @@ private fun DailyGoalSection(
       unit = unit,
       onDone = ::saveGoal,
     )
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      TextButton(
-        onClick = {
-          goalText = formatDigits(mlToUnit(suggestedGoalMl, unit))
-          recalculated = true
-        },
-        modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp),
-      ) {
-        Text(stringResource(R.string.settings_recalculate_from_profile))
-      }
-      Button(
-        onClick = ::saveGoal,
-        enabled = canSave,
-        modifier = Modifier.heightIn(min = 48.dp),
-      ) {
-        Text(stringResource(R.string.settings_save))
-      }
-    }
+    ActionButtonRow(
+      secondary = {
+        TextButton(
+          onClick = {
+            goalText = formatDigits(mlToUnit(suggestedGoalMl, unit))
+            recalculated = true
+          },
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text(stringResource(R.string.settings_recalculate_from_profile))
+        }
+      },
+      primary = {
+        Button(
+          onClick = ::saveGoal,
+          enabled = canSave,
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text(stringResource(R.string.settings_save))
+        }
+      },
+    )
   }
 }
 
@@ -340,7 +344,7 @@ private fun RemindersSection(
 private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
   Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
-    horizontalArrangement = Arrangement.SpaceBetween,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -360,7 +364,12 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
       modifier = Modifier.fillMaxWidth().padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+      Text(
+        title,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.semantics { heading() },
+      )
       content()
     }
   }

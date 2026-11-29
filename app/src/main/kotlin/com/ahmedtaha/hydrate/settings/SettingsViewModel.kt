@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * [dailyGoalMl] is today's Day Record goal (DESIGN.md §2.1 Goal source). [settings] carries the same
+ * [dailyGoalMl] is the current Hydration Day's Day Record goal (DESIGN.md §2.1 Goal source). [settings] carries the same
  * value in its own `dailyGoalMl`, so the stored Daily Goal setting never reaches the UI.
  */
 data class SettingsUiState(val dailyGoalMl: Int, val settings: Settings = Settings()) {
@@ -35,16 +35,16 @@ constructor(
   private val editDailyGoal: EditDailyGoal,
 ) : ViewModel() {
 
-  private val day = repo.currentDayFlow()
+  private val currentHydrationDay = repo.currentHydrationDayFlow()
 
   /** Null while loading. */
   @OptIn(ExperimentalCoroutinesApi::class)
   val uiState: StateFlow<SettingsUiState?> =
     combine(
-      day.flatMapLatest { d -> repo.observe(d).onStart { repo.ensureDayRecord(d) } },
+      currentHydrationDay.flatMapLatest { hydrationDay -> repo.observe(hydrationDay).onStart { repo.ensureDayRecord(hydrationDay) } },
       settings.settings,
-    ) { todayIntakes, stored ->
-      SettingsUiState(dailyGoalMl = todayIntakes.goalMl, settings = stored.copy(dailyGoalMl = todayIntakes.goalMl))
+    ) { dayIntakes, stored ->
+      SettingsUiState(dailyGoalMl = dayIntakes.goalMl, settings = stored.copy(dailyGoalMl = dayIntakes.goalMl))
     }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

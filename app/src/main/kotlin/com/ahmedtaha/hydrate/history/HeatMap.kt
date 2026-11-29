@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
-/** Heat-map intensity: Progress as a share of that day's own Day Record goal, capped at 1. */
+/** Heat-map intensity: Progress as a share of that Hydration Day's own Day Record goal, capped at 1. */
 fun heatIntensity(progressMl: Int, goalMl: Int): Float =
   if (goalMl <= 0) 0f else (progressMl.toFloat() / goalMl).coerceIn(0f, 1f)
 

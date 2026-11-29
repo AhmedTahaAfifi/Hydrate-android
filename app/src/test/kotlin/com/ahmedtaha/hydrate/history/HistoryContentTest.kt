@@ -1,15 +1,22 @@
 package com.ahmedtaha.hydrate.history
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -17,11 +24,17 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.goal.DayRecordProgress
 import com.ahmedtaha.hydrate.intake.IntakeEntity
 import com.ahmedtaha.hydrate.intake.IntakeSource
 import com.ahmedtaha.hydrate.settings.VolumeUnit
+import com.ahmedtaha.hydrate.testing.assertNoTextOverflow
+import com.ahmedtaha.hydrate.testing.assertTouchHeightIsAtLeast
+import com.ahmedtaha.hydrate.testing.assertTouchWidthIsAtLeast
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -33,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp")
@@ -51,7 +65,7 @@ class HistoryContentTest {
               sevenDayAverageMl = 2350,
               bestDay = BestDay(bestDate, progressMl = 2900, goalMl = 2500),
             ),
-            today = LocalDate.of(2026, 11, 29),
+            currentHydrationDay = LocalDate.of(2026, 11, 29),
           )
         )
       }
@@ -78,7 +92,7 @@ class HistoryContentTest {
               sevenDayAverageMl = null,
               bestDay = null,
             ),
-            today = LocalDate.of(2026, 11, 29),
+            currentHydrationDay = LocalDate.of(2026, 11, 29),
           )
         )
       }
@@ -100,8 +114,8 @@ class HistoryContentTest {
     rule.setContent {
       HydrateTheme {
         HistoryContent(
-          state = HistoryUiState(stats = StreakCalculator.stats(today, days), today = today, days = days),
-          onSelectDay = { selected = it },
+          state = HistoryUiState(stats = StreakCalculator.stats(today, days), currentHydrationDay = today, days = days),
+          onSelectHydrationDay = { selected = it },
         )
       }
     }
@@ -141,12 +155,12 @@ class HistoryContentTest {
           state =
             HistoryUiState(
               stats = StreakCalculator.stats(today, days),
-              today = today,
+              currentHydrationDay = today,
               days = days,
-              selectedDay = selected,
+              selectedHydrationDay = selected,
               selectedIntakes = selected?.let { intakesByDay[it].orEmpty() }.orEmpty(),
             ),
-          onSelectDay = { day -> selected = if (selected == day) null else day },
+          onSelectHydrationDay = { day -> selected = if (selected == day) null else day },
         )
       }
     }
@@ -189,9 +203,9 @@ class HistoryContentTest {
         HistoryContent(
           HistoryUiState(
             stats = StreakCalculator.stats(today, days),
-            today = today,
+            currentHydrationDay = today,
             days = days,
-            selectedDay = selectedDay,
+            selectedHydrationDay = selectedDay,
             selectedIntakes = listOf(intake),
           )
         )
@@ -214,9 +228,9 @@ class HistoryContentTest {
         HistoryContent(
           HistoryUiState(
             stats = StreakCalculator.stats(today, days),
-            today = today,
+            currentHydrationDay = today,
             days = days,
-            selectedDay = selectedDay,
+            selectedHydrationDay = selectedDay,
             selectedIntakes = emptyList(),
           )
         )
@@ -236,7 +250,7 @@ class HistoryContentTest {
         HistoryContent(
           HistoryUiState(
             stats = StreakCalculator.stats(today, days),
-            today = today,
+            currentHydrationDay = today,
             days = days,
           )
         )
@@ -262,7 +276,7 @@ class HistoryContentTest {
         HistoryContent(
           HistoryUiState(
             stats = HistoryStats(streak = 0, sevenDayAverageMl = null, bestDay = null),
-            today = today,
+            currentHydrationDay = today,
           )
         )
       }
@@ -288,11 +302,11 @@ class HistoryContentTest {
           state =
             HistoryUiState(
               stats = StreakCalculator.stats(today, days),
-              today = today,
+              currentHydrationDay = today,
               days = days,
-              selectedDay = selected,
+              selectedHydrationDay = selected,
             ),
-          onSelectDay = { day -> selected = if (selected == day) null else day },
+          onSelectHydrationDay = { day -> selected = if (selected == day) null else day },
         )
       }
     }
@@ -323,7 +337,7 @@ class HistoryContentTest {
                 sevenDayAverageMl = 2350,
                 bestDay = BestDay(bestDate, progressMl = 2900, goalMl = 2500),
               ),
-            today = today,
+            currentHydrationDay = today,
             days = days,
           )
         )
@@ -338,5 +352,153 @@ class HistoryContentTest {
       .assertIsDisplayed()
     val cellDescription = "${bestDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))}: 68 of 85 fluid ounces (80%)"
     rule.onNodeWithContentDescription(cellDescription).performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun headings_exposeHeadingSemantics() {
+    val today = LocalDate.of(2026, 11, 29)
+    val selectedDay = LocalDate.of(2026, 11, 26)
+    rule.setContent {
+      HydrateTheme {
+        HistoryContent(
+          HistoryUiState(
+            stats = HistoryStats(streak = 1, sevenDayAverageMl = 2000, bestDay = BestDay(selectedDay, 2000, 2500)),
+            currentHydrationDay = today,
+            selectedHydrationDay = selectedDay,
+          )
+        )
+      }
+    }
+
+    rule.onNodeWithText("History").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    rule.onNodeWithText("Last 7 days").performScrollTo().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    rule
+      .onNodeWithText(selectedDay.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)))
+      .performScrollTo()
+      .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+  }
+
+  @Test
+  fun rtl_placesFirstHeatMapColumnOnRight() {
+    val today = LocalDate.of(2026, 11, 29)
+    val day1 = LocalDate.of(2026, 11, 1) // Sunday
+    val day2 = LocalDate.of(2026, 11, 2) // Monday (same week in US locale)
+    rule.setContent {
+      CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        HydrateTheme {
+          HistoryContent(
+            HistoryUiState(
+              stats = HistoryStats(streak = 0, sevenDayAverageMl = null, bestDay = null),
+              currentHydrationDay = today,
+            )
+          )
+        }
+      }
+    }
+
+    val d1 = rule.onNodeWithContentDescription(day1.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)), substring = true).performScrollTo().fetchSemanticsNode().boundsInRoot
+    val d2 = rule.onNodeWithContentDescription(day2.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)), substring = true).performScrollTo().fetchSemanticsNode().boundsInRoot
+    org.junit.Assert.assertTrue("Expected Nov 1 ($d1) to sit right of Nov 2 ($d2) in RTL", d1.left >= d2.right)
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h844dp")
+  fun touchTargets_heatMapCellsAreAtLeast48dp() {
+    val today = LocalDate.of(2026, 11, 29)
+    val targetDay = LocalDate.of(2026, 11, 26)
+    rule.setContent {
+      HydrateTheme {
+        HistoryContent(
+          HistoryUiState(
+            stats = HistoryStats(streak = 0, sevenDayAverageMl = null, bestDay = null),
+            currentHydrationDay = today,
+          )
+        )
+      }
+    }
+
+    rule
+      .onNodeWithContentDescription(targetDay.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)), substring = true)
+      .performScrollTo()
+      .assertWidthIsAtLeast(48.dp)
+      .assertHeightIsAtLeast(48.dp)
+      .assertTouchWidthIsAtLeast(rule, 48.dp)
+      .assertTouchHeightIsAtLeast(rule, 48.dp)
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h844dp")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun fontScale200_statCardsAndSelectedDetailDoNotOverflow() {
+    val today = LocalDate.of(2026, 11, 29)
+    val selectedDay = LocalDate.of(2026, 11, 26)
+    val days =
+      listOf(
+        DayRecordProgress(today.minusDays(2).toEpochDay(), goalMl = 2500, progressMl = 2500),
+        DayRecordProgress(today.minusDays(1).toEpochDay(), goalMl = 2500, progressMl = 2200),
+        DayRecordProgress(today.toEpochDay(), goalMl = 2500, progressMl = 2900),
+      )
+    rule.setContent {
+      val currentDensity = LocalDensity.current
+      CompositionLocalProvider(LocalDensity provides Density(currentDensity.density, fontScale = 2f)) {
+        HydrateTheme {
+          HistoryContent(
+            HistoryUiState(
+              stats =
+                HistoryStats(
+                  streak = 5,
+                  sevenDayAverageMl = 2350,
+                  bestDay = BestDay(selectedDay, progressMl = 2900, goalMl = 2500),
+                ),
+              currentHydrationDay = today,
+              days = days,
+              selectedHydrationDay = selectedDay,
+              selectedIntakes = emptyList(),
+            )
+          )
+        }
+      }
+    }
+
+    rule.onNodeWithText("History").assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("5 days").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("2,350 ml").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("116%").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("Last 7 days").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("No Intakes this day").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+  }
+
+  @Test
+  @Config(qualifiers = "ar-rEG-w390dp-h844dp")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun fontScale200_arabicRtl_statCardsDoNotOverflow() {
+    val today = LocalDate.of(2026, 11, 29)
+    val bestDate = LocalDate.of(2026, 11, 26)
+    rule.setContent {
+      val currentDensity = LocalDensity.current
+      CompositionLocalProvider(
+        LocalDensity provides Density(currentDensity.density, fontScale = 2f),
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+      ) {
+        HydrateTheme {
+          HistoryContent(
+            HistoryUiState(
+              stats =
+                HistoryStats(
+                  streak = 5,
+                  sevenDayAverageMl = 2350,
+                  bestDay = BestDay(bestDate, progressMl = 2900, goalMl = 2500),
+                ),
+              currentHydrationDay = today,
+            )
+          )
+        }
+      }
+    }
+
+    rule.onNodeWithText("السجل").assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("٥ أيام").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("٢٬٣٥٠ مل").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("١١٦%").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
   }
 }

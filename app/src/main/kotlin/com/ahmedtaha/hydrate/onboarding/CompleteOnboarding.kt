@@ -30,7 +30,7 @@ constructor(private val settings: SettingsRepository, private val editDailyGoal:
    * Writes every answer, then onboarded = true last, so an interrupted finish shows onboarding again.
    * Wake time goes before the goal because it decides which Hydration Day the goal edit lands on,
    * and the goal goes through [EditDailyGoal] because a reschedule may already have snapshotted
-   * the default goal into today's Day Record.
+   * the default goal into the current Hydration Day's Day Record.
    */
   suspend operator fun invoke(answers: OnboardingAnswers) {
     settings.setWeightKg(answers.weightKg)

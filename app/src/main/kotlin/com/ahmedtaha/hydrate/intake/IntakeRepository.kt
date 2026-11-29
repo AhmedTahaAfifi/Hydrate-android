@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 
 /** One Hydration Day as the UI sees it; Progress is derived, never stored (DESIGN.md §2.5). */
-data class DayIntakes(val day: LocalDate, val goalMl: Int, val intakes: List<IntakeEntity>) {
+data class DayIntakes(val hydrationDay: LocalDate, val goalMl: Int, val intakes: List<IntakeEntity>) {
   val progressMl: Int = intakes.sumOf { it.amountMl }
   val goalReached: Boolean = isGoalReached(progressMl, goalMl)
 }
@@ -33,7 +33,7 @@ constructor(
   private val settings: SettingsRepository,
   private val clock: Clock,
 ) {
-  suspend fun currentDay(): LocalDate =
+  suspend fun currentHydrationDay(): LocalDate =
     HydrationDayResolver.resolve(clock.instant(), clock.zone, settings.current().wakeTime)
 
   /**
@@ -41,7 +41,7 @@ constructor(
    * roll over at wake time.
    */
   // ponytail: one-minute poll, so screens roll over up to 60 s after wake time; tick at the next wake instant if that matters.
-  fun currentDayFlow(): Flow<LocalDate> =
+  fun currentHydrationDayFlow(): Flow<LocalDate> =
     merge<Any>(
         flow {
           while (true) {
@@ -51,12 +51,12 @@ constructor(
         },
         settings.settings.map { it.wakeTime }.distinctUntilChanged(),
       )
-      .map { currentDay() }
+      .map { currentHydrationDay() }
       .distinctUntilChanged()
 
-  /** Goal source rule (DESIGN.md §2.1): first caller snapshots today's goal; later calls no-op. */
-  suspend fun ensureDayRecord(day: LocalDate) {
-    dayRecordDao.insertIfAbsent(DayRecordEntity(day.toEpochDay(), settings.current().dailyGoalMl))
+  /** Goal source rule (DESIGN.md §2.1): first caller snapshots the Hydration Day's goal; later calls no-op. */
+  suspend fun ensureDayRecord(hydrationDay: LocalDate) {
+    dayRecordDao.insertIfAbsent(DayRecordEntity(hydrationDay.toEpochDay(), settings.current().dailyGoalMl))
   }
 
   /** Returns the removed Intake so the caller can offer undo via [restore]. */
@@ -70,17 +70,18 @@ constructor(
     intakeDao.insert(intake.copy(id = 0))
   }
 
-  fun observe(day: LocalDate): Flow<DayIntakes> =
-    combine(dayRecordDao.observe(day.toEpochDay()).filterNotNull(), intakeDao.observeDay(day.toEpochDay())) {
+  fun observe(hydrationDay: LocalDate): Flow<DayIntakes> =
+    combine(dayRecordDao.observe(hydrationDay.toEpochDay()).filterNotNull(), intakeDao.observeHydrationDay(hydrationDay.toEpochDay())) {
       record,
       intakes ->
-      DayIntakes(day, record.goalMl, intakes)
+      DayIntakes(hydrationDay, record.goalMl, intakes)
     }
 
-  /** Streams every Intake recorded for [day], ordered newest first (even without a Day Record). */
-  fun observeIntakes(day: LocalDate): Flow<List<IntakeEntity>> = intakeDao.observeDay(day.toEpochDay())
+  /** Streams every Intake recorded for [hydrationDay], ordered newest first (even without a Day Record). */
+  fun observeIntakes(hydrationDay: LocalDate): Flow<List<IntakeEntity>> =
+    intakeDao.observeHydrationDay(hydrationDay.toEpochDay())
 
-  /** Streams every Day Record with derived Progress up through [to], ordered by Hydration Day. */
-  fun observeDayProgress(to: LocalDate): Flow<List<DayRecordProgress>> =
-    dayRecordDao.observeDayProgress(Long.MIN_VALUE, to.toEpochDay())
+  /** Streams every Day Record with derived Progress up through [toHydrationDay], ordered by Hydration Day. */
+  fun observeDayProgress(toHydrationDay: LocalDate): Flow<List<DayRecordProgress>> =
+    dayRecordDao.observeDayProgress(Long.MIN_VALUE, toHydrationDay.toEpochDay())
 }

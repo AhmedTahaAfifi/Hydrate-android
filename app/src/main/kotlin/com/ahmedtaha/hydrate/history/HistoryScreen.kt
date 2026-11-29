@@ -15,10 +15,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,7 +46,7 @@ fun HistoryScreen(modifier: Modifier = Modifier, viewModel: HistoryViewModel = h
   if (current == null) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
   } else {
-    HistoryContent(state = current, modifier = modifier, onSelectDay = viewModel::selectDay)
+    HistoryContent(state = current, modifier = modifier, onSelectHydrationDay = viewModel::selectHydrationDay)
   }
 }
 
@@ -50,9 +54,11 @@ fun HistoryScreen(modifier: Modifier = Modifier, viewModel: HistoryViewModel = h
 internal fun HistoryContent(
   state: HistoryUiState,
   modifier: Modifier = Modifier,
-  onSelectDay: (LocalDate) -> Unit = {},
+  onSelectHydrationDay: (LocalDate) -> Unit = {},
 ) {
   val stats = state.stats
+  val locale = LocalConfiguration.current.locales[0]
+  val shortDateFormatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale) }
   Column(
     modifier =
       modifier
@@ -65,6 +71,7 @@ internal fun HistoryContent(
       stringResource(R.string.tab_history),
       style = MaterialTheme.typography.headlineMedium,
       fontWeight = FontWeight.ExtraBold,
+      modifier = Modifier.semantics { heading() },
     )
     if (state.isEmpty) {
       Surface(
@@ -104,21 +111,21 @@ internal fun HistoryContent(
               stringResource(
                 R.string.history_best_day_detail,
                 formatVolume(it.progressMl),
-                it.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)),
+                it.hydrationDay.format(shortDateFormatter),
               )
             },
         )
       }
     }
-    WeekBarChart(today = state.today, byDay = state.byDay)
+    WeekBarChart(currentHydrationDay = state.currentHydrationDay, byHydrationDay = state.byHydrationDay)
     MonthHeatMap(
-      today = state.today,
-      byDay = state.byDay,
-      selectedDay = state.selectedDay,
-      onSelectDay = onSelectDay,
+      currentHydrationDay = state.currentHydrationDay,
+      byHydrationDay = state.byHydrationDay,
+      selectedHydrationDay = state.selectedHydrationDay,
+      onSelectHydrationDay = onSelectHydrationDay,
     )
-    if (state.selectedDay != null) {
-      DayDetailSection(day = state.selectedDay, intakes = state.selectedIntakes)
+    if (state.selectedHydrationDay != null) {
+      DayDetailSection(hydrationDay = state.selectedHydrationDay, intakes = state.selectedIntakes)
     }
   }
 }
@@ -148,17 +155,17 @@ private fun StatCard(label: String, value: String, supporting: String? = null) {
 @Preview(showBackground = true, heightDp = 1100, widthDp = 390)
 @Composable
 private fun HistoryContentFilledPreview() {
-  val today = LocalDate.of(2026, 11, 29)
-  val selected = today.minusDays(3)
+  val currentHydrationDay = LocalDate.of(2026, 11, 29)
+  val selected = currentHydrationDay.minusDays(3)
   val days =
     listOf(
-      DayRecordProgress(today.minusDays(6).toEpochDay(), goalMl = 2500, progressMl = 2000),
-      DayRecordProgress(today.minusDays(5).toEpochDay(), goalMl = 2500, progressMl = 2500),
-      DayRecordProgress(today.minusDays(4).toEpochDay(), goalMl = 2500, progressMl = 1600),
+      DayRecordProgress(currentHydrationDay.minusDays(6).toEpochDay(), goalMl = 2500, progressMl = 2000),
+      DayRecordProgress(currentHydrationDay.minusDays(5).toEpochDay(), goalMl = 2500, progressMl = 2500),
+      DayRecordProgress(currentHydrationDay.minusDays(4).toEpochDay(), goalMl = 2500, progressMl = 1600),
       DayRecordProgress(selected.toEpochDay(), goalMl = 2500, progressMl = 2900),
-      DayRecordProgress(today.minusDays(2).toEpochDay(), goalMl = 2500, progressMl = 2600),
-      DayRecordProgress(today.minusDays(1).toEpochDay(), goalMl = 2500, progressMl = 2500),
-      DayRecordProgress(today.toEpochDay(), goalMl = 2500, progressMl = 1250),
+      DayRecordProgress(currentHydrationDay.minusDays(2).toEpochDay(), goalMl = 2500, progressMl = 2600),
+      DayRecordProgress(currentHydrationDay.minusDays(1).toEpochDay(), goalMl = 2500, progressMl = 2500),
+      DayRecordProgress(currentHydrationDay.toEpochDay(), goalMl = 2500, progressMl = 1250),
     )
   val intakes =
     listOf(500, 350, 250).mapIndexed { i, ml ->
@@ -173,10 +180,10 @@ private fun HistoryContentFilledPreview() {
   HydrateTheme {
     HistoryContent(
       HistoryUiState(
-        stats = StreakCalculator.stats(today, days),
-        today = today,
+        stats = StreakCalculator.stats(currentHydrationDay, days),
+        currentHydrationDay = currentHydrationDay,
         days = days,
-        selectedDay = selected,
+        selectedHydrationDay = selected,
         selectedIntakes = intakes,
       )
     )
@@ -190,7 +197,7 @@ private fun HistoryContentEmptyPreview() {
     HistoryContent(
       HistoryUiState(
         stats = HistoryStats(streak = 0, sevenDayAverageMl = null, bestDay = null),
-        today = LocalDate.of(2026, 11, 29),
+        currentHydrationDay = LocalDate.of(2026, 11, 29),
       )
     )
   }

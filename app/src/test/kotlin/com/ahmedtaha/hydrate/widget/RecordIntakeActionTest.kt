@@ -57,7 +57,7 @@ class RecordIntakeActionTest {
 
     action.onAction(context, glanceId, actionParametersOf(RecordIntakeAction.AMOUNT_KEY to 250))
 
-    val day = repo.currentDay()
+    val day = repo.currentHydrationDay()
     assertEquals(LocalDate.of(2026, 11, 28), day)
     val intakes = repo.observeIntakes(day).first()
     assertEquals(1, intakes.size)
@@ -72,7 +72,7 @@ class RecordIntakeActionTest {
 
     action.onAction(context, glanceId, actionParametersOf())
 
-    assertTrue(repo.observeIntakes(repo.currentDay()).first().isEmpty())
+    assertTrue(repo.observeIntakes(repo.currentHydrationDay()).first().isEmpty())
   }
 
   @Test
@@ -81,6 +81,6 @@ class RecordIntakeActionTest {
 
     action.onAction(context, glanceId, actionParametersOf(RecordIntakeAction.AMOUNT_KEY to 0))
 
-    assertTrue(repo.observeIntakes(repo.currentDay()).first().isEmpty())
+    assertTrue(repo.observeIntakes(repo.currentHydrationDay()).first().isEmpty())
   }
 }

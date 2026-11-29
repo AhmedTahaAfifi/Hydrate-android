@@ -44,15 +44,16 @@ constructor(
   val nextReminderAt: StateFlow<Instant?> = next.asStateFlow()
 
   /**
-   * Recomputes the next Reminder from today's Day Record and Progress. Nothing left today (Goal
-   * Reached, or past the last slot) arms tomorrow's first Reminder; only Reminders off cancels.
+   * Recomputes the next Reminder from the current Hydration Day's Day Record and Progress. Nothing left
+   * in the Hydration Day (Goal Reached, or past the last slot) arms the next Hydration Day's first Reminder;
+   * only Reminders off cancels.
    */
   suspend fun reschedule() {
     val s = settings.current()
     // Nothing is armed until onboarding finishes, so no Reminder interrupts it and no Day Record
     // snapshots the default goal; every caller (settings, Intakes, goal edits, alarms) comes here.
     val at =
-      if (s.onboarded && s.remindersEnabled) plan(s) ?: ReminderPlanner.firstReminderOfNextDay(clock.instant(), clock.zone, s) else null
+      if (s.onboarded && s.remindersEnabled) plan(s) ?: ReminderPlanner.firstReminderOfNextHydrationDay(clock.instant(), clock.zone, s) else null
     arm(at)
   }
 
@@ -60,8 +61,8 @@ constructor(
   suspend fun snooze() {
     val s = settings.current()
     if (s.onboarded && s.remindersEnabled) {
-      val (goal, progress) = today()
-      if (!isGoalReached(progress, goal)) {
+      val current = currentProgress()
+      if (!isGoalReached(current.progressMl, current.goalMl)) {
         arm(ReminderPlanner.snoozeUntil(clock.instant(), clock.zone, s))
         return
       }
@@ -74,8 +75,10 @@ constructor(
     val s = settings.current()
     val now = clock.instant()
     if (s.remindersEnabled && ReminderPlanner.isInsideAwakeWindow(now, clock.zone, s)) {
-      val (goal, progress) = today()
-      if (progress < goal) postReminder(context, goal - progress, s.quickAmountsMl.first(), s.unit, now)
+      val current = currentProgress()
+      if (!isGoalReached(current.progressMl, current.goalMl)) {
+        postReminder(context, current.goalMl - current.progressMl, s.quickAmountsMl.first(), s.unit, now)
+      }
     }
     reschedule()
   }
@@ -100,17 +103,19 @@ constructor(
   }
 
   private suspend fun plan(s: Settings): Instant? {
-    val (goal, progress) = today()
-    if (!isGoalReached(progress, goal)) cancelGoalReachedNotification(context)
-    return ReminderPlanner.nextReminderAt(clock.instant(), clock.zone, progress, goal, s)
+    val current = currentProgress()
+    if (!isGoalReached(current.progressMl, current.goalMl)) cancelGoalReachedNotification(context)
+    return ReminderPlanner.nextReminderAt(clock.instant(), clock.zone, current.progressMl, current.goalMl, s)
   }
 
-  /** Goal source rule (DESIGN.md §2.1): today's Day Record, created if this is the day's first need. */
-  private suspend fun today(): Pair<Int, Int> {
-    val day = repo.currentDay()
-    repo.ensureDayRecord(day)
-    val goal = checkNotNull(dayRecordDao.get(day.toEpochDay())) { "missing DayRecord for $day" }.goalMl
-    return goal to intakeDao.progress(day.toEpochDay())
+  private data class HydrationProgress(val goalMl: Int, val progressMl: Int)
+
+  /** Goal source rule (DESIGN.md §2.1): current Hydration Day's Day Record, created if this is the Hydration Day's first need. */
+  private suspend fun currentProgress(): HydrationProgress {
+    val hydrationDay = repo.currentHydrationDay()
+    repo.ensureDayRecord(hydrationDay)
+    val goalMl = checkNotNull(dayRecordDao.get(hydrationDay.toEpochDay())) { "missing DayRecord for $hydrationDay" }.goalMl
+    return HydrationProgress(goalMl = goalMl, progressMl = intakeDao.progress(hydrationDay.toEpochDay()))
   }
 
   private fun alarmIntent(): PendingIntent =

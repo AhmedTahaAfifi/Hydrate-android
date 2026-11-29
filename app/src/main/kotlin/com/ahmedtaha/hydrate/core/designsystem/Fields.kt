@@ -5,11 +5,12 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -74,10 +75,10 @@ internal fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) -
     }
   Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = label) { picking = true },
-    horizontalArrangement = Arrangement.SpaceBetween,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyLarge)
+    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
     Text(
       time.format(timeFormatter),
       style = MaterialTheme.typography.bodyLarge,
@@ -186,7 +187,6 @@ private fun DigitsField(
   )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> ChipGroup(
   label: String?,
@@ -213,4 +213,45 @@ internal fun <T> ChipGroup(
 @Composable
 internal fun FieldLabel(text: String) {
   Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/**
+ * Places [secondary] at the start and [primary] at the end on one row when they fit; wraps
+ * [primary] onto a second row aligned to the end when font scale or labels exceed the width.
+ */
+@Composable
+internal fun ActionButtonRow(
+  modifier: Modifier = Modifier,
+  gap: Dp = 8.dp,
+  secondary: @Composable () -> Unit,
+  primary: @Composable () -> Unit,
+) {
+  Layout(
+    modifier = modifier.fillMaxWidth(),
+    content = {
+      secondary()
+      primary()
+    },
+  ) { measurables, constraints ->
+    val gapPx = gap.roundToPx()
+    val childConstraints = constraints.copy(minWidth = 0)
+    val secondaryPlaceable = measurables[0].measure(childConstraints)
+    val primaryPlaceable = measurables[1].measure(childConstraints)
+    val width = constraints.maxWidth
+    val fitsOneRow = secondaryPlaceable.width + gapPx + primaryPlaceable.width <= width
+
+    if (fitsOneRow) {
+      val height = maxOf(secondaryPlaceable.height, primaryPlaceable.height)
+      layout(width, height) {
+        secondaryPlaceable.placeRelative(0, (height - secondaryPlaceable.height) / 2)
+        primaryPlaceable.placeRelative(width - primaryPlaceable.width, (height - primaryPlaceable.height) / 2)
+      }
+    } else {
+      val height = secondaryPlaceable.height + gapPx + primaryPlaceable.height
+      layout(width, height) {
+        secondaryPlaceable.placeRelative(0, 0)
+        primaryPlaceable.placeRelative(width - primaryPlaceable.width, secondaryPlaceable.height + gapPx)
+      }
+    }
+  }
 }

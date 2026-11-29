@@ -60,7 +60,7 @@ class DayRecordProgressQueryTest {
     // futureDay is outside the requested [day1, orphanDay] range -> must not appear
     intakeDao.insert(IntakeEntity(amountMl = 600, recordedAt = 5_000L, hydrationDay = futureDay, source = IntakeSource.APP))
 
-    val rows = dayRecordDao.observeDayProgress(from = Long.MIN_VALUE, to = orphanDay).first()
+    val rows = dayRecordDao.observeDayProgress(fromHydrationDay = Long.MIN_VALUE, toHydrationDay = orphanDay).first()
 
     assertEquals(
       listOf(
@@ -71,7 +71,7 @@ class DayRecordProgressQueryTest {
       rows,
     )
 
-    val bounded = dayRecordDao.observeDayProgress(from = day2, to = day3).first()
+    val bounded = dayRecordDao.observeDayProgress(fromHydrationDay = day2, toHydrationDay = day3).first()
     assertEquals(
       listOf(
         DayRecordProgress(day2, goalMl = 2500, progressMl = 0),

@@ -20,23 +20,23 @@ constructor(
   private val scheduler: ReminderScheduler,
   private val clock: Clock,
 ) {
-  /** Records an Intake (DESIGN.md §2.1); on Goal Reached the reschedule arms tomorrow's first Reminder and posts the Goal reached notification. */
+  /** Records an Intake (DESIGN.md §2.1); on Goal Reached the reschedule arms the next Hydration Day's first Reminder and posts the Goal reached notification. */
   suspend operator fun invoke(amountMl: Int, source: IntakeSource): RecordResult {
     require(amountMl in VALID_AMOUNT_ML) { "amount out of range: $amountMl" }
-    val day = repo.currentDay()
-    val dayEpoch = day.toEpochDay()
+    val hydrationDay = repo.currentHydrationDay()
+    val hydrationDayEpoch = hydrationDay.toEpochDay()
     val recordedAt = clock.millis()
     val result =
       db.withTransaction {
-        repo.ensureDayRecord(day)
-        val goalMl = checkNotNull(dayRecordDao.get(dayEpoch)) { "missing DayRecord for $day" }.goalMl
-        val before = intakeDao.progress(dayEpoch)
+        repo.ensureDayRecord(hydrationDay)
+        val goalMl = checkNotNull(dayRecordDao.get(hydrationDayEpoch)) { "missing DayRecord for $hydrationDay" }.goalMl
+        val before = intakeDao.progress(hydrationDayEpoch)
         val id =
           intakeDao.insert(
             IntakeEntity(
               amountMl = amountMl,
               recordedAt = recordedAt,
-              hydrationDay = dayEpoch,
+              hydrationDay = hydrationDayEpoch,
               source = source,
             )
           )

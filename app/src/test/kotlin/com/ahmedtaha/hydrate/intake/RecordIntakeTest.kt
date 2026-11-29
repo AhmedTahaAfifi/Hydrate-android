@@ -110,7 +110,7 @@ class RecordIntakeTest {
     recordIntake(250, IntakeSource.APP)
 
     val expectedDay = LocalDate.of(2026, 11, 28).toEpochDay()
-    val stored = intakeDao.observeDay(expectedDay).first()
+    val stored = intakeDao.observeHydrationDay(expectedDay).first()
     assertEquals(1, stored.size)
     assertEquals(expectedDay, stored.single().hydrationDay)
     assertEquals(250, stored.single().amountMl)
@@ -137,15 +137,15 @@ class RecordIntakeTest {
     SettingsRepository(dataStore).setWakeTime(LocalTime.of(9, 0)) // 08:00 now resolves to 27 Nov
 
     val nov28 = LocalDate.of(2026, 11, 28).toEpochDay()
-    assertEquals(nov28, intakeDao.observeDay(nov28).first().single().hydrationDay)
+    assertEquals(nov28, intakeDao.observeHydrationDay(nov28).first().single().hydrationDay)
     assertEquals(400, intakeDao.progress(nov28))
     assertEquals(0, intakeDao.progress(LocalDate.of(2026, 11, 27).toEpochDay()))
   }
 
   @Test
-  fun currentDayFlow_reResolvesWhenWakeTimeChanges() = runTest {
+  fun currentHydrationDayFlow_reResolvesWhenWakeTimeChanges() = runTest {
     now = instant("2026-11-28T08:00")
-    val days = repo.currentDayFlow()
+    val days = repo.currentHydrationDayFlow()
 
     // One collection, well inside the one-minute tick: only the wake-time change can emit the second day.
     val emitted =

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +43,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -58,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -66,8 +69,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -117,7 +122,7 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
               is TodayEvent.IntakeAdded -> resources.getString(R.string.intake_added, formatVolume(resources, event.amountMl, unit))
               is TodayEvent.IntakeRemoved -> resources.getString(R.string.intake_removed, formatVolume(resources, event.intake.amountMl, unit))
             }
-          // One snackbar at a time: a new Intake replaces the previous undo (Motion spec #4).
+          // One snackbar at a time: a new Intake replaces the previous undo (DESIGN.md §4.3).
           snackbarJob?.cancel()
           snackbarJob = launch {
             snackbar.currentSnackbarData?.dismiss()
@@ -162,11 +167,11 @@ internal fun TodayContent(
   contentPadding: PaddingValues = PaddingValues(),
   onDismissRemindersBanner: () -> Unit = {},
 ) {
-  val today = state.today
+  val dayIntakes = state.dayIntakes
   val haptic = LocalHapticFeedback.current
   val reduceMotion = rememberReducedMotion()
 
-  // Coral pulse ×3 + strong haptic on Goal Reached (Motion spec #5).
+  // Coral pulse ×3 + strong haptic on Goal Reached (DESIGN.md §4.3).
   val pulse = remember { Animatable(0f) }
   LaunchedEffect(celebration) {
     if (celebration > 0) {
@@ -206,10 +211,10 @@ internal fun TodayContent(
           contentPadding = PaddingValues(top = top + 16.dp, bottom = bottom + 16.dp),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          item { TodayHeader(today) }
+          item { TodayHeader(dayIntakes) }
           if (state.showRemindersOffBanner) item { RemindersOffBanner(onDismissRemindersBanner) }
           item { QuickAddRow(state.quickAmountsMl, onAdd = add, onCustom = { showCustom = true }) }
-          intakeItems(today.intakes, onDelete)
+          intakeItems(dayIntakes.intakes, onDelete)
         }
       }
     } else {
@@ -218,7 +223,7 @@ internal fun TodayContent(
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = top + 28.dp, bottom = bottom + 24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        item { TodayHeader(today) }
+        item { TodayHeader(dayIntakes) }
         if (state.showRemindersOffBanner) item { RemindersOffBanner(onDismissRemindersBanner) }
         item {
           Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -226,7 +231,7 @@ internal fun TodayContent(
           }
         }
         item { QuickAddRow(state.quickAmountsMl, onAdd = add, onCustom = { showCustom = true }) }
-        intakeItems(today.intakes, onDelete)
+        intakeItems(dayIntakes.intakes, onDelete)
       }
     }
   }
@@ -266,11 +271,18 @@ private fun RemindersOffBanner(onDismiss: () -> Unit) {
 private const val GLASS_ASPECT = 180f / 250f // WaterGlass's native size
 
 @Composable
-private fun TodayHeader(today: DayIntakes) {
+private fun TodayHeader(dayIntakes: DayIntakes) {
+  val locale = LocalConfiguration.current.locales[0]
+  val dateFormatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale) }
   Column(Modifier.fillMaxWidth()) {
-    Text(stringResource(R.string.tab_today), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
     Text(
-      today.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
+      stringResource(R.string.tab_today),
+      style = MaterialTheme.typography.headlineMedium,
+      fontWeight = FontWeight.ExtraBold,
+      modifier = Modifier.semantics { heading() },
+    )
+    Text(
+      dayIntakes.hydrationDay.format(dateFormatter),
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -280,36 +292,44 @@ private fun TodayHeader(today: DayIntakes) {
 /** Glass, Progress and Goal Reached / next Reminder line; [glassModifier] lets landscape scale the glass. */
 @Composable
 private fun ColumnScope.GlassSummary(state: TodayUiState, pulse: Float, glassModifier: Modifier = Modifier) {
-  val today = state.today
+  val dayIntakes = state.dayIntakes
   val unit = LocalVolumeUnit.current
-  val reached = today.goalReached
-  val progress = formatUnitNumber(today.progressMl, unit)
+  val locale = LocalConfiguration.current.locales[0]
+  val timeFormatter = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
+  val reached = dayIntakes.goalReached
+  val progress = formatUnitNumber(dayIntakes.progressMl, unit)
   WaterGlass(
     modifier = glassModifier,
-    progress = today.progressMl.toFloat() / today.goalMl,
-    contentDescription = stringResource(R.string.glass_a11y, progress, formatVolume(today.goalMl, spoken = true)),
+    progress = dayIntakes.progressMl.toFloat() / dayIntakes.goalMl,
+    contentDescription = stringResource(R.string.glass_a11y, progress, formatVolume(dayIntakes.goalMl, spoken = true)),
     pulse = pulse,
   )
   Spacer(Modifier.height(14.dp))
   Text(
-    stringResource(R.string.today_progress, progress, formatVolume(today.goalMl)),
+    stringResource(R.string.today_progress, progress, formatVolume(dayIntakes.goalMl)),
     style = MaterialTheme.typography.headlineMedium,
     fontWeight = FontWeight.ExtraBold,
     color = if (reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+    textAlign = TextAlign.Center,
   )
   if (reached) {
     Text(
       stringResource(R.string.goal_reached),
       style = MaterialTheme.typography.titleSmall,
       color = MaterialTheme.colorScheme.tertiary,
+      textAlign = TextAlign.Center,
     )
   }
   val next = state.nextReminderAt
   if (!reached && next != null) {
     Text(
-      stringResource(R.string.next_reminder, next.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))),
+      stringResource(
+        R.string.next_reminder,
+        next.atZone(ZoneId.systemDefault()).format(timeFormatter),
+      ),
       style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
     )
   }
 }
@@ -317,9 +337,10 @@ private fun ColumnScope.GlassSummary(state: TodayUiState, pulse: Float, glassMod
 @Composable
 private fun QuickAddRow(amountsMl: List<Int>, onAdd: (Int) -> Unit, onCustom: () -> Unit) {
   val unit = LocalVolumeUnit.current
-  Row(
+  FlowRow(
     Modifier.fillMaxWidth().padding(vertical = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     amountsMl.forEach { ml ->
       val addA11y = stringResource(R.string.widget_add_a11y, formatVolume(ml, spoken = true))
@@ -347,6 +368,7 @@ private fun LazyListScope.intakeItems(intakes: List<IntakeEntity>, onDelete: (Lo
       stringResource(R.string.intakes_header),
       style = MaterialTheme.typography.labelLarge,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.semantics { heading() },
     )
   }
   if (intakes.isEmpty()) {
@@ -369,9 +391,11 @@ private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modi
     state = dismissState,
     modifier = modifier.semantics { customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true }) },
     backgroundContent = {
+      val iconAlignment =
+        if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
       Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer, MaterialTheme.shapes.small).padding(horizontal = 20.dp),
-        contentAlignment = Alignment.CenterEnd,
+        contentAlignment = iconAlignment,
       ) {
         Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
       }
@@ -385,6 +409,8 @@ private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modi
 /** Read-only card displaying an Intake's amount and recorded time; shared by Today and History. */
 @Composable
 internal fun IntakeCard(intake: IntakeEntity, modifier: Modifier = Modifier) {
+  val locale = LocalConfiguration.current.locales[0]
+  val timeFormatter = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
   Surface(
     modifier = modifier,
     shape = MaterialTheme.shapes.small,
@@ -394,10 +420,14 @@ internal fun IntakeCard(intake: IntakeEntity, modifier: Modifier = Modifier) {
   ) {
     Row(
       Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(
+        modifier = Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         Icon(
           painter = painterResource(R.drawable.ic_drop),
           contentDescription = null,
@@ -407,7 +437,7 @@ internal fun IntakeCard(intake: IntakeEntity, modifier: Modifier = Modifier) {
         Text(formatVolume(intake.amountMl), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
       }
       Text(
-        Instant.ofEpochMilli(intake.recordedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+        Instant.ofEpochMilli(intake.recordedAt).atZone(ZoneId.systemDefault()).format(timeFormatter),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -423,7 +453,11 @@ private fun CustomAmountSheet(onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
   val amount = text.toMlIn(RecordIntake.VALID_AMOUNT_ML, unit)
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-      Text(stringResource(R.string.custom_title), style = MaterialTheme.typography.titleLarge)
+      Text(
+        stringResource(R.string.custom_title),
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.semantics { heading() },
+      )
       VolumeField(
         value = text,
         onValueChange = { text = it },
@@ -449,10 +483,23 @@ private fun RemindersOffBannerPreview() {
 @Preview(showBackground = true, heightDp = 844, widthDp = 390)
 @Composable
 private fun TodayContentPreview() {
-  val day = LocalDate.of(2026, 11, 28)
+  val currentHydrationDay = LocalDate.of(2026, 11, 28)
   val intakes =
     listOf(500, 250, 500).mapIndexed { i, ml ->
-      IntakeEntity(id = i + 1L, amountMl = ml, recordedAt = 1_795_800_000_000L + i * 7_200_000L, hydrationDay = day.toEpochDay(), source = IntakeSource.APP)
+      IntakeEntity(
+        id = i + 1L,
+        amountMl = ml,
+        recordedAt = 1_795_800_000_000L + i * 7_200_000L,
+        hydrationDay = currentHydrationDay.toEpochDay(),
+        source = IntakeSource.APP,
+      )
     }
-  HydrateTheme { TodayContent(TodayUiState(DayIntakes(day, 2500, intakes), listOf(250, 500, 750)), celebration = 0, onAdd = {}, onDelete = {}) }
+  HydrateTheme {
+    TodayContent(
+      TodayUiState(DayIntakes(currentHydrationDay, 2500, intakes), listOf(250, 500, 750)),
+      celebration = 0,
+      onAdd = {},
+      onDelete = {},
+    )
+  }
 }
