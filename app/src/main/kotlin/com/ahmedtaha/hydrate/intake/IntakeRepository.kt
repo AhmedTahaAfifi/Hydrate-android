@@ -77,6 +77,9 @@ constructor(
       DayIntakes(day, record.goalMl, intakes)
     }
 
+  /** Streams every Intake recorded for [day], ordered newest first (even without a Day Record). */
+  fun observeIntakes(day: LocalDate): Flow<List<IntakeEntity>> = intakeDao.observeDay(day.toEpochDay())
+
   /** Streams every Day Record with derived Progress up through [to], ordered by Hydration Day. */
   fun observeDayProgress(to: LocalDate): Flow<List<DayRecordProgress>> =
     dayRecordDao.observeDayProgress(Long.MIN_VALUE, to.toEpochDay())

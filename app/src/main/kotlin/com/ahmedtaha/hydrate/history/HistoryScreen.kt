@@ -27,6 +27,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.goal.DayRecordProgress
+import com.ahmedtaha.hydrate.intake.IntakeEntity
+import com.ahmedtaha.hydrate.intake.IntakeSource
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -38,12 +41,16 @@ fun HistoryScreen(modifier: Modifier = Modifier, viewModel: HistoryViewModel = h
   if (current == null) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
   } else {
-    HistoryContent(state = current, modifier = modifier)
+    HistoryContent(state = current, modifier = modifier, onSelectDay = viewModel::selectDay)
   }
 }
 
 @Composable
-internal fun HistoryContent(state: HistoryUiState, modifier: Modifier = Modifier) {
+internal fun HistoryContent(
+  state: HistoryUiState,
+  modifier: Modifier = Modifier,
+  onSelectDay: (LocalDate) -> Unit = {},
+) {
   val stats = state.stats
   Column(
     modifier =
@@ -102,6 +109,16 @@ internal fun HistoryContent(state: HistoryUiState, modifier: Modifier = Modifier
         )
       }
     }
+    WeekBarChart(today = state.today, byDay = state.byDay)
+    MonthHeatMap(
+      today = state.today,
+      byDay = state.byDay,
+      selectedDay = state.selectedDay,
+      onSelectDay = onSelectDay,
+    )
+    if (state.selectedDay != null) {
+      DayDetailSection(day = state.selectedDay, intakes = state.selectedIntakes)
+    }
   }
 }
 
@@ -127,17 +144,39 @@ private fun StatCard(label: String, value: String, supporting: String? = null) {
   }
 }
 
-@Preview(showBackground = true, heightDp = 844, widthDp = 390)
+@Preview(showBackground = true, heightDp = 1100, widthDp = 390)
 @Composable
 private fun HistoryContentFilledPreview() {
+  val today = LocalDate.of(2026, 11, 29)
+  val selected = today.minusDays(3)
+  val days =
+    listOf(
+      DayRecordProgress(today.minusDays(6).toEpochDay(), goalMl = 2500, progressMl = 2000),
+      DayRecordProgress(today.minusDays(5).toEpochDay(), goalMl = 2500, progressMl = 2500),
+      DayRecordProgress(today.minusDays(4).toEpochDay(), goalMl = 2500, progressMl = 1600),
+      DayRecordProgress(selected.toEpochDay(), goalMl = 2500, progressMl = 2900),
+      DayRecordProgress(today.minusDays(2).toEpochDay(), goalMl = 2500, progressMl = 2600),
+      DayRecordProgress(today.minusDays(1).toEpochDay(), goalMl = 2500, progressMl = 2500),
+      DayRecordProgress(today.toEpochDay(), goalMl = 2500, progressMl = 1250),
+    )
+  val intakes =
+    listOf(500, 350, 250).mapIndexed { i, ml ->
+      IntakeEntity(
+        id = i + 1L,
+        amountMl = ml,
+        recordedAt = 1_795_680_000_000L + i * 7_200_000L,
+        hydrationDay = selected.toEpochDay(),
+        source = IntakeSource.APP,
+      )
+    }
   HydrateTheme {
     HistoryContent(
       HistoryUiState(
-        HistoryStats(
-          streak = 5,
-          sevenDayAverageMl = 2350,
-          bestDay = BestDay(LocalDate.of(2026, 11, 26), progressMl = 2900, goalMl = 2500),
-        )
+        stats = StreakCalculator.stats(today, days),
+        today = today,
+        days = days,
+        selectedDay = selected,
+        selectedIntakes = intakes,
       )
     )
   }
@@ -146,5 +185,12 @@ private fun HistoryContentFilledPreview() {
 @Preview(showBackground = true, heightDp = 844, widthDp = 390)
 @Composable
 private fun HistoryContentEmptyPreview() {
-  HydrateTheme { HistoryContent(HistoryUiState(HistoryStats(streak = 0, sevenDayAverageMl = null, bestDay = null))) }
+  HydrateTheme {
+    HistoryContent(
+      HistoryUiState(
+        stats = HistoryStats(streak = 0, sevenDayAverageMl = null, bestDay = null),
+        today = LocalDate.of(2026, 11, 29),
+      )
+    )
+  }
 }

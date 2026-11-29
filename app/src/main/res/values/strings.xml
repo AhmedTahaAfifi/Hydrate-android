@@ -91,4 +91,10 @@
     <string name="history_best_day_detail">%1$s · %2$s</string>
     <string name="history_stat_none">—</string>
     <string name="history_empty">Your history starts today — come back tomorrow to see your Streak.</string>
+    <string name="history_week_chart_title">Last 7 days</string>
+    <string name="history_week_chart_day_record">%1$s: %2$s of %3$s ml</string>
+    <string name="history_week_chart_day_none">%1$s: no record</string>
+    <string name="history_heatmap_cell_record">%1$s: %2$s of %3$s ml (%4$s%%)</string>
+    <string name="history_heatmap_cell_none">%1$s: no record</string>
+    <string name="history_day_detail_empty">No Intakes this day</string>
 </resources>
