@@ -14,6 +14,7 @@ object ReminderPlanner {
   private val MIN_GAP = Duration.ofMinutes(30)
   private val MAX_GAP = Duration.ofMinutes(120)
   private val FIRST_AFTER_WAKE = Duration.ofMinutes(30)
+  private val SNOOZE = Duration.ofMinutes(15)
 
   /**
    * Next Reminder after [now], or null when none is due before sleep time (Goal Reached, or the
@@ -40,6 +41,10 @@ object ReminderPlanner {
     val gap = Duration.between(now, sleepAt).dividedBy(sips.toLong()).coerceIn(MIN_GAP, MAX_GAP)
     return (now + gap).takeIf { it < sleepAt }
   }
+
+  /** Snooze: now + 15 min, or the next day's first Reminder when that would land at/after sleep time. */
+  fun snoozeUntil(now: Instant, zone: ZoneId, settings: Settings): Instant =
+    (now + SNOOZE).takeIf { isInsideAwakeWindow(it, zone, settings) } ?: firstReminderOfNextDay(now, zone, settings)
 
   /** Next Hydration Day's wake time + 30 min; the scheduler's fallback so the daily chain never breaks. */
   fun firstReminderOfNextDay(now: Instant, zone: ZoneId, settings: Settings): Instant =

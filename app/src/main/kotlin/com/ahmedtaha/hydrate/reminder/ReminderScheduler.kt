@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.ahmedtaha.hydrate.goal.DayRecordDao
+import com.ahmedtaha.hydrate.goal.isGoalReached
 import com.ahmedtaha.hydrate.intake.IntakeDao
 import com.ahmedtaha.hydrate.intake.IntakeRepository
 import com.ahmedtaha.hydrate.settings.Settings
@@ -52,22 +53,40 @@ constructor(
     // snapshots the default goal; every caller (settings, Intakes, goal edits, alarms) comes here.
     val at =
       if (s.onboarded && s.remindersEnabled) plan(s) ?: ReminderPlanner.firstReminderOfNextDay(clock.instant(), clock.zone, s) else null
+    arm(at)
+  }
+
+  /** Arms the snoozed Reminder (now + 15 min, bounded by sleep time), or reschedules when off or Goal Reached. */
+  suspend fun snooze() {
+    val s = settings.current()
+    if (s.onboarded && s.remindersEnabled) {
+      val (goal, progress) = today()
+      if (!isGoalReached(progress, goal)) {
+        arm(ReminderPlanner.snoozeUntil(clock.instant(), clock.zone, s))
+        return
+      }
+    }
+    reschedule()
+  }
+
+  /** AlarmReceiver body: re-checks the Awake Window and Goal Reached before posting, then plans the next. */
+  suspend fun onAlarm() {
+    val s = settings.current()
+    val now = clock.instant()
+    if (s.remindersEnabled && ReminderPlanner.isInsideAwakeWindow(now, clock.zone, s)) {
+      val (goal, progress) = today()
+      if (progress < goal) postReminder(context, goal - progress, s.quickAmountsMl.first(), now)
+    }
+    reschedule()
+  }
+
+  private fun arm(at: Instant?) {
     if (at == null) {
       alarmManager.cancel(alarmIntent())
     } else {
       alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarmIntent())
     }
     next.value = at
-  }
-
-  /** AlarmReceiver body: re-checks the Awake Window and Goal Reached before posting, then plans the next. */
-  suspend fun onAlarm() {
-    val s = settings.current()
-    if (s.remindersEnabled && ReminderPlanner.isInsideAwakeWindow(clock.instant(), clock.zone, s)) {
-      val (goal, progress) = today()
-      if (progress < goal) postReminder(context, goal - progress)
-    }
-    reschedule()
   }
 
   /** App start and every settings change; suspends while collecting, so run it in a lifecycle scope. */

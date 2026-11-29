@@ -19,7 +19,19 @@
     <string name="delete">حذف</string>
     <string name="channel_reminders">التذكيرات</string>
     <string name="reminder_title">حان وقت شرب الماء</string>
-    <string name="reminder_text">متبقٍ %1$s مل 💧</string>
+    <string-array name="reminder_lines">
+        <item>متبقٍ %1$s مل 💧</item>
+        <item>حان وقت كوب من الماء — متبقٍ %1$s مل 💧</item>
+        <item>استراحة ماء منعشة — متبقٍ %1$s مل 💧</item>
+        <item>توقف قليلًا لشرب الماء — متبقٍ %1$s مل 💧</item>
+        <item>خذ لحظة للماء — متبقٍ %1$s مل 💧</item>
+        <item>تذكير بالترطيب: متبقٍ %1$s مل 💧</item>
+        <item>حافظ على انتعاشك — متبقٍ %1$s مل لهدفك اليومي 💧</item>
+        <item>واصل الانتعاش — متبقٍ %1$s مل 💧</item>
+    </string-array>
+    <string name="reminder_action_record">\u200E+%1$s مل</string>
+    <string name="reminder_action_snooze">غفوة 15 دقيقة</string>
+    <string name="reminder_added">تمت إضافة %1$s مل ✓</string>
     <string name="next_reminder">التذكير التالي ~%1$s</string>
     <string name="settings_daily_goal_title">الهدف اليومي</string>
     <string name="settings_daily_goal_label">الهدف (مل)</string>
