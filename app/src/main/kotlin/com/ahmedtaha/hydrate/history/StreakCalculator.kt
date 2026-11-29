@@ -8,7 +8,7 @@ import kotlin.math.roundToInt
 /** Hydration Day with the highest goal-completion ratio among days with `progressMl > 0` and `goalMl > 0`. */
 data class BestDay(val day: LocalDate, val progressMl: Int, val goalMl: Int) {
   val percent: Int
-    get() = if (goalMl > 0) (progressMl * 100.0 / goalMl).roundToInt() else 0
+    get() = percentOfGoal(progressMl, goalMl)
 }
 
 /** History statistics displayed at the top of History (DESIGN.md §4.4). */

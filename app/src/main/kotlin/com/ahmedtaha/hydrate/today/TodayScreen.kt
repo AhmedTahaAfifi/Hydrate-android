@@ -371,32 +371,39 @@ private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modi
     },
     onDismiss = { onDelete() },
   ) {
-    Surface(
-      shape = MaterialTheme.shapes.small,
-      color = MaterialTheme.colorScheme.surfaceContainerLow,
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-      tonalElevation = 0.dp,
+    IntakeCard(intake)
+  }
+}
+
+/** Read-only card displaying an Intake's amount and recorded time; shared by Today and History. */
+@Composable
+internal fun IntakeCard(intake: IntakeEntity, modifier: Modifier = Modifier) {
+  Surface(
+    modifier = modifier,
+    shape = MaterialTheme.shapes.small,
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    tonalElevation = 0.dp,
+  ) {
+    Row(
+      Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Icon(
-            painter = painterResource(R.drawable.ic_drop),
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.primary,
-          )
-          Text(stringResource(R.string.amount_ml, formatNumber(intake.amountMl)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-        }
-        Text(
-          Instant.ofEpochMilli(intake.recordedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(
+          painter = painterResource(R.drawable.ic_drop),
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+          tint = MaterialTheme.colorScheme.primary,
         )
+        Text(stringResource(R.string.amount_ml, formatNumber(intake.amountMl)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
       }
+      Text(
+        Instant.ofEpochMilli(intake.recordedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }

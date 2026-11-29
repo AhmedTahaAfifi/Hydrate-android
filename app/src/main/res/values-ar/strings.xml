@@ -94,4 +94,10 @@
     <string name="history_best_day_detail">%1$s · %2$s</string>
     <string name="history_stat_none">—</string>
     <string name="history_empty">يبدأ سجلك اليوم — عُد غدًا لمتابعة سلسلتك.</string>
+    <string name="history_week_chart_title">آخر 7 أيام</string>
+    <string name="history_week_chart_day_record">%1$s: %2$s من %3$s مل</string>
+    <string name="history_week_chart_day_none">%1$s: لا يوجد سجل</string>
+    <string name="history_heatmap_cell_record">%1$s: %2$s من %3$s مل (%4$s%%)</string>
+    <string name="history_heatmap_cell_none">%1$s: لا يوجد سجل</string>
+    <string name="history_day_detail_empty">لا توجد مشروبات في هذا اليوم</string>
 </resources>
