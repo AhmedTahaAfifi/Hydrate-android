@@ -114,4 +114,8 @@ dependencies {
   // UI extras
   implementation(libs.androidx.compose.ui.text.google.fonts)
   implementation(libs.androidx.compose.material.icons.core)
+
+  // Glance AppWidget
+  implementation(libs.androidx.glance.appwidget)
+  testImplementation(libs.androidx.glance.appwidget.testing)
 }
