@@ -1,11 +1,13 @@
 package com.ahmedtaha.hydrate.onboarding
 
+import com.ahmedtaha.hydrate.core.designsystem.defaultVolumeUnit
 import com.ahmedtaha.hydrate.goal.EditDailyGoal
 import com.ahmedtaha.hydrate.goal.GoalSuggester
 import com.ahmedtaha.hydrate.settings.ActivityLevel
 import com.ahmedtaha.hydrate.settings.Settings
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import java.time.LocalTime
+import java.util.Locale
 import javax.inject.Inject
 
 /** What onboarding collects (DESIGN.md §4.2); every field starts at the step's skip default. */
@@ -35,6 +37,7 @@ constructor(private val settings: SettingsRepository, private val editDailyGoal:
     settings.setActivityLevel(answers.activityLevel)
     settings.setWakeTime(answers.wakeTime)
     settings.setSleepTime(answers.sleepTime)
+    settings.setUnit(defaultVolumeUnit(Locale.getDefault()))
     editDailyGoal(answers.resolvedGoalMl)
     settings.setOnboarded(true)
   }

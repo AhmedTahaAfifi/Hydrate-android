@@ -12,12 +12,14 @@ import com.ahmedtaha.hydrate.intake.IntakeRepository
 import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import com.ahmedtaha.hydrate.settings.ActivityLevel
 import com.ahmedtaha.hydrate.settings.SettingsRepository
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -99,24 +101,44 @@ class CompleteOnboardingTest {
 
   @Test
   fun answers_areWritten_andGoalLandsOnTheDayResolvedWithTheNewWakeTime() = runTest {
-    completeOnboarding(
-      OnboardingAnswers(
-        weightKg = 80,
-        activityLevel = ActivityLevel.HIGH,
-        wakeTime = LocalTime.of(9, 0), // 08:00 now belongs to 27 Nov
-        sleepTime = LocalTime.of(1, 0),
-        goalMl = 3000,
+    val saved = Locale.getDefault()
+    try {
+      Locale.setDefault(Locale.US)
+      completeOnboarding(
+        OnboardingAnswers(
+          weightKg = 80,
+          activityLevel = ActivityLevel.HIGH,
+          wakeTime = LocalTime.of(9, 0), // 08:00 now belongs to 27 Nov
+          sleepTime = LocalTime.of(1, 0),
+          goalMl = 3000,
+        )
       )
-    )
 
-    val s = settings.current()
-    assertTrue(s.onboarded)
-    assertEquals(80, s.weightKg)
-    assertEquals(ActivityLevel.HIGH, s.activityLevel)
-    assertEquals(LocalTime.of(9, 0), s.wakeTime)
-    assertEquals(LocalTime.of(1, 0), s.sleepTime)
-    assertEquals(3000, s.dailyGoalMl)
-    assertEquals(3000, db.dayRecordDao().get(LocalDate.of(2026, 11, 27).toEpochDay())?.goalMl)
+      val s = settings.current()
+      assertTrue(s.onboarded)
+      assertEquals(80, s.weightKg)
+      assertEquals(ActivityLevel.HIGH, s.activityLevel)
+      assertEquals(LocalTime.of(9, 0), s.wakeTime)
+      assertEquals(LocalTime.of(1, 0), s.sleepTime)
+      assertEquals(3000, s.dailyGoalMl)
+      assertEquals(VolumeUnit.FL_OZ, s.unit)
+      assertEquals(3000, db.dayRecordDao().get(LocalDate.of(2026, 11, 27).toEpochDay())?.goalMl)
+    } finally {
+      Locale.setDefault(saved)
+    }
+  }
+
+  @Test
+  fun nonUsLocale_storesMlUnit() = runTest {
+    val saved = Locale.getDefault()
+    try {
+      Locale.setDefault(Locale.UK)
+      completeOnboarding(OnboardingAnswers())
+
+      assertEquals(VolumeUnit.ML, settings.current().unit)
+    } finally {
+      Locale.setDefault(saved)
+    }
   }
 
   @Test

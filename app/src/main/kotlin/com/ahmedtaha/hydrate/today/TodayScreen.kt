@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
@@ -36,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -54,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,10 +64,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -77,9 +76,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.core.designsystem.LocalVolumeUnit
+import com.ahmedtaha.hydrate.core.designsystem.VolumeField
 import com.ahmedtaha.hydrate.core.designsystem.WaterGlass
-import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.formatUnitNumber
+import com.ahmedtaha.hydrate.core.designsystem.formatVolume
 import com.ahmedtaha.hydrate.core.designsystem.rememberReducedMotion
+import com.ahmedtaha.hydrate.core.designsystem.toMlIn
+import com.ahmedtaha.hydrate.core.designsystem.volumeSymbol
 import com.ahmedtaha.hydrate.intake.DayIntakes
 import com.ahmedtaha.hydrate.intake.IntakeEntity
 import com.ahmedtaha.hydrate.intake.IntakeSource
@@ -97,6 +101,7 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val snackbar = remember { SnackbarHostState() }
   val resources = LocalResources.current
+  val unit by rememberUpdatedState(LocalVolumeUnit.current)
   var celebration by remember { mutableIntStateOf(0) }
 
   ReportNotificationsAllowed(viewModel::onNotificationsAllowedChange)
@@ -109,8 +114,8 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
         is TodayEvent.IntakeRemoved -> {
           val message =
             when (event) {
-              is TodayEvent.IntakeAdded -> resources.getString(R.string.intake_added, formatNumber(event.amountMl))
-              is TodayEvent.IntakeRemoved -> resources.getString(R.string.intake_removed, formatNumber(event.intake.amountMl))
+              is TodayEvent.IntakeAdded -> resources.getString(R.string.intake_added, formatVolume(resources, event.amountMl, unit))
+              is TodayEvent.IntakeRemoved -> resources.getString(R.string.intake_removed, formatVolume(resources, event.intake.amountMl, unit))
             }
           // One snackbar at a time: a new Intake replaces the previous undo (Motion spec #4).
           snackbarJob?.cancel()
@@ -276,18 +281,18 @@ private fun TodayHeader(today: DayIntakes) {
 @Composable
 private fun ColumnScope.GlassSummary(state: TodayUiState, pulse: Float, glassModifier: Modifier = Modifier) {
   val today = state.today
+  val unit = LocalVolumeUnit.current
   val reached = today.goalReached
-  val progress = formatNumber(today.progressMl)
-  val goal = formatNumber(today.goalMl)
+  val progress = formatUnitNumber(today.progressMl, unit)
   WaterGlass(
     modifier = glassModifier,
     progress = today.progressMl.toFloat() / today.goalMl,
-    contentDescription = stringResource(R.string.glass_a11y, progress, goal),
+    contentDescription = stringResource(R.string.glass_a11y, progress, formatVolume(today.goalMl, spoken = true)),
     pulse = pulse,
   )
   Spacer(Modifier.height(14.dp))
   Text(
-    stringResource(R.string.today_progress, progress, goal),
+    stringResource(R.string.today_progress, progress, formatVolume(today.goalMl)),
     style = MaterialTheme.typography.headlineMedium,
     fontWeight = FontWeight.ExtraBold,
     color = if (reached) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
@@ -311,21 +316,23 @@ private fun ColumnScope.GlassSummary(state: TodayUiState, pulse: Float, glassMod
 
 @Composable
 private fun QuickAddRow(amountsMl: List<Int>, onAdd: (Int) -> Unit, onCustom: () -> Unit) {
+  val unit = LocalVolumeUnit.current
   Row(
     Modifier.fillMaxWidth().padding(vertical = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
   ) {
     amountsMl.forEach { ml ->
+      val addA11y = stringResource(R.string.widget_add_a11y, formatVolume(ml, spoken = true))
       FilledTonalButton(
         onClick = { onAdd(ml) },
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = addA11y },
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.filledTonalButtonColors(
           containerColor = MaterialTheme.colorScheme.primaryContainer,
           contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ),
       ) {
-        Text(stringResource(R.string.quick_add, formatNumber(ml)), fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.quick_add, formatUnitNumber(ml, unit)), fontWeight = FontWeight.Bold)
       }
     }
     OutlinedButton(onClick = onCustom, modifier = Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
@@ -397,7 +404,7 @@ internal fun IntakeCard(intake: IntakeEntity, modifier: Modifier = Modifier) {
           modifier = Modifier.size(18.dp),
           tint = MaterialTheme.colorScheme.primary,
         )
-        Text(stringResource(R.string.amount_ml, formatNumber(intake.amountMl)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+        Text(formatVolume(intake.amountMl), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
       }
       Text(
         Instant.ofEpochMilli(intake.recordedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
@@ -411,19 +418,19 @@ internal fun IntakeCard(intake: IntakeEntity, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomAmountSheet(onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
-  var text by rememberSaveable { mutableStateOf("") }
-  val amount = text.toIntOrNull()?.takeIf { it in RecordIntake.VALID_AMOUNT_ML }
+  val unit = LocalVolumeUnit.current
+  var text by rememberSaveable(unit) { mutableStateOf("") }
+  val amount = text.toMlIn(RecordIntake.VALID_AMOUNT_ML, unit)
   ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
       Text(stringResource(R.string.custom_title), style = MaterialTheme.typography.titleLarge)
-      OutlinedTextField(
+      VolumeField(
         value = text,
-        onValueChange = { new -> text = new.filter(Char::isDigit).take(4) },
-        label = { Text(stringResource(R.string.custom_label)) },
-        singleLine = true,
-        isError = text.isNotEmpty() && amount == null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth(),
+        onValueChange = { text = it },
+        label = stringResource(R.string.custom_label, volumeSymbol(unit)),
+        mlRange = RecordIntake.VALID_AMOUNT_ML,
+        unit = unit,
+        onDone = { amount?.let(onAdd) },
       )
       Button(onClick = { amount?.let(onAdd) }, enabled = amount != null, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Text(stringResource(R.string.add))

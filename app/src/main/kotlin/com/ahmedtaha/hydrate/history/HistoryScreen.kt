@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.formatVolume
 import com.ahmedtaha.hydrate.goal.DayRecordProgress
 import com.ahmedtaha.hydrate.intake.IntakeEntity
 import com.ahmedtaha.hydrate.intake.IntakeSource
@@ -90,7 +91,7 @@ internal fun HistoryContent(
         StatCard(
           label = stringResource(R.string.history_seven_day_avg_label),
           value =
-            stats.sevenDayAverageMl?.let { stringResource(R.string.amount_ml, formatNumber(it)) }
+            stats.sevenDayAverageMl?.let { formatVolume(it) }
               ?: stringResource(R.string.history_stat_none),
         )
         StatCard(
@@ -102,7 +103,7 @@ internal fun HistoryContent(
             best?.let {
               stringResource(
                 R.string.history_best_day_detail,
-                stringResource(R.string.amount_ml, formatNumber(it.progressMl)),
+                formatVolume(it.progressMl),
                 it.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)),
               )
             },

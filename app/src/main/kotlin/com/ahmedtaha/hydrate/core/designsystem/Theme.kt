@@ -14,6 +14,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 
 private val LightColorScheme =
   lightColorScheme(
@@ -107,6 +108,7 @@ fun HydrateTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
   // Opt-in setting (DESIGN.md §4.8), read from DataStore by MainActivity; ignored below API 31.
   dynamicColor: Boolean = false,
+  unit: VolumeUnit = VolumeUnit.ML,
   content: @Composable () -> Unit,
 ) {
   val colorScheme =
@@ -121,7 +123,10 @@ fun HydrateTheme(
   val isArabic = LocalConfiguration.current.locales[0].language == "ar"
   val glassColors = if (darkTheme) DarkGlassColors else LightGlassColors
 
-  CompositionLocalProvider(LocalGlassColors provides glassColors) {
+  CompositionLocalProvider(
+    LocalGlassColors provides glassColors,
+    LocalVolumeUnit provides unit,
+  ) {
     MaterialTheme(
       colorScheme = colorScheme,
       shapes = HydrateShapes,

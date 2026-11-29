@@ -14,7 +14,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ahmedtaha.hydrate.MainActivity
 import com.ahmedtaha.hydrate.R
-import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.formatVolume
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import java.time.Instant
 import java.util.Locale
 import kotlin.random.Random
@@ -47,10 +48,11 @@ fun createNotificationChannels(context: Context) {
 }
 
 /** Posts the Reminder notification with rotating copy and Record / Snooze actions. */
-fun postReminder(context: Context, remainingMl: Int, firstQuickAmountMl: Int, now: Instant) {
-  val lines = context.resources.getStringArray(R.array.reminder_lines)
+fun postReminder(context: Context, remainingMl: Int, firstQuickAmountMl: Int, unit: VolumeUnit, now: Instant) {
+  val resources = context.resources
+  val lines = resources.getStringArray(R.array.reminder_lines)
   val line = lines[Random(now.epochSecond / 60).nextInt(lines.size)]
-  val body = String.format(Locale.getDefault(), line, formatNumber(remainingMl))
+  val body = String.format(Locale.getDefault(), line, formatVolume(resources, remainingMl, unit))
   val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
   val recordIntent =
@@ -77,18 +79,18 @@ fun postReminder(context: Context, remainingMl: Int, firstQuickAmountMl: Int, no
       .setContentText(body)
       .setContentIntent(openAppIntent(context))
       .setAutoCancel(true)
-      .addAction(0, context.getString(R.string.reminder_action_record, formatNumber(firstQuickAmountMl)), recordIntent)
+      .addAction(0, context.getString(R.string.reminder_action_record, formatVolume(resources, firstQuickAmountMl, unit)), recordIntent)
       .addAction(0, context.getString(R.string.reminder_action_snooze), snoozeIntent)
       .build()
   notifyIfAllowed(context, REMINDER_NOTIFICATION_ID, notification)
 }
 
 /** Replaces the Reminder with a silent, auto-canceling confirmation after a notification Intake. */
-fun postAddedConfirmation(context: Context, amountMl: Int) {
+fun postAddedConfirmation(context: Context, amountMl: Int, unit: VolumeUnit) {
   val notification =
     NotificationCompat.Builder(context, REMINDER_CHANNEL)
       .setSmallIcon(R.drawable.ic_stat_drop)
-      .setContentTitle(context.getString(R.string.reminder_added, formatNumber(amountMl)))
+      .setContentTitle(context.getString(R.string.reminder_added, formatVolume(context.resources, amountMl, unit)))
       .setSilent(true)
       .setTimeoutAfter(ADDED_TIMEOUT_MS)
       .setAutoCancel(true)

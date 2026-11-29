@@ -2,42 +2,68 @@
     <string name="tab_today">اليوم</string>
     <string name="tab_history">السجل</string>
     <string name="tab_settings">الإعدادات</string>
-    <string name="today_progress">%1$s / %2$s مل</string>
-    <string name="glass_a11y">%1$s من %2$s مليلتر</string>
+    <string name="today_progress">%1$s / %2$s</string>
+    <string name="glass_a11y">%1$s من %2$s</string>
     <string name="goal_reached">تم بلوغ الهدف</string>
     <string name="quick_add">\u200E+%1$s</string>
     <string name="custom_amount">مخصص</string>
     <string name="custom_title">إضافة كمية مخصصة</string>
-    <string name="custom_label">الكمية (مل)</string>
+    <string name="custom_label">الكمية (%1$s)</string>
     <string name="add">إضافة</string>
     <string name="intakes_header">مشروبات اليوم</string>
     <string name="intakes_empty">لا شيء بعد — اضغط على كمية للبدء.</string>
-    <string name="amount_ml">%1$s مل</string>
-    <string name="intake_added">تمت إضافة %1$s مل</string>
-    <string name="intake_removed">تمت إزالة %1$s مل</string>
+    <string name="volume_ml">%1$s مل</string>
+    <plurals name="volume_fl_oz">
+        <item quantity="zero">%1$s أونصة</item>
+        <item quantity="one">%1$s أونصة</item>
+        <item quantity="two">%1$s أونصة</item>
+        <item quantity="few">%1$s أونصات</item>
+        <item quantity="many">%1$s أونصة</item>
+        <item quantity="other">%1$s أونصة</item>
+    </plurals>
+    <plurals name="volume_ml_spoken">
+        <item quantity="zero">%1$s مليلتر</item>
+        <item quantity="one">%1$s مليلتر</item>
+        <item quantity="two">%1$s مليلتر</item>
+        <item quantity="few">%1$s مليلترات</item>
+        <item quantity="many">%1$s مليلتر</item>
+        <item quantity="other">%1$s مليلتر</item>
+    </plurals>
+    <plurals name="volume_fl_oz_spoken">
+        <item quantity="zero">%1$s أونصة سائلة</item>
+        <item quantity="one">%1$s أونصة سائلة</item>
+        <item quantity="two">%1$s أونصة سائلة</item>
+        <item quantity="few">%1$s أونصات سائلة</item>
+        <item quantity="many">%1$s أونصة سائلة</item>
+        <item quantity="other">%1$s أونصة سائلة</item>
+    </plurals>
+    <string name="unit_ml_symbol">مل</string>
+    <string name="unit_fl_oz_symbol">أونصة</string>
+    <string name="intake_added">تمت إضافة %1$s</string>
+    <string name="intake_removed">تمت إزالة %1$s</string>
     <string name="undo">تراجع</string>
     <string name="delete">حذف</string>
     <string name="channel_reminders">التذكيرات</string>
     <string name="channel_goal_reached">تم بلوغ الهدف</string>
     <string name="reminder_title">حان وقت شرب الماء</string>
     <string-array name="reminder_lines">
-        <item>متبقٍ %1$s مل 💧</item>
-        <item>حان وقت كوب من الماء — متبقٍ %1$s مل 💧</item>
-        <item>استراحة ماء منعشة — متبقٍ %1$s مل 💧</item>
-        <item>توقف قليلًا لشرب الماء — متبقٍ %1$s مل 💧</item>
-        <item>خذ لحظة للماء — متبقٍ %1$s مل 💧</item>
-        <item>تذكير بالترطيب: متبقٍ %1$s مل 💧</item>
-        <item>حافظ على انتعاشك — متبقٍ %1$s مل لهدفك اليومي 💧</item>
-        <item>واصل الانتعاش — متبقٍ %1$s مل 💧</item>
+        <item>متبقٍ %1$s 💧</item>
+        <item>حان وقت كوب من الماء — متبقٍ %1$s 💧</item>
+        <item>استراحة ماء منعشة — متبقٍ %1$s 💧</item>
+        <item>توقف قليلًا لشرب الماء — متبقٍ %1$s 💧</item>
+        <item>خذ لحظة للماء — متبقٍ %1$s 💧</item>
+        <item>تذكير بالترطيب: متبقٍ %1$s 💧</item>
+        <item>حافظ على انتعاشك — متبقٍ %1$s لهدفك اليومي 💧</item>
+        <item>واصل الانتعاش — متبقٍ %1$s 💧</item>
     </string-array>
-    <string name="reminder_action_record">\u200E+%1$s مل</string>
+    <string name="reminder_action_record">\u200E+%1$s</string>
     <string name="reminder_action_snooze">غفوة 15 دقيقة</string>
-    <string name="reminder_added">تمت إضافة %1$s مل ✓</string>
+    <string name="reminder_added">تمت إضافة %1$s ✓</string>
     <string name="goal_reached_body">أحسنت — لقد بلغت هدفك اليومي لهذا اليوم 💧</string>
     <string name="next_reminder">التذكير التالي ~%1$s</string>
     <string name="settings_daily_goal_title">الهدف اليومي</string>
-    <string name="settings_daily_goal_label">الهدف (مل)</string>
-    <string name="settings_ml_range_error">أدخل قيمة بين %1$s و%2$s مل</string>
+    <string name="settings_daily_goal_label">الهدف (%1$s)</string>
+    <string name="settings_volume_range_error">أدخل قيمة بين %1$s و%2$s %3$s</string>
     <string name="settings_recalculate_from_profile">إعادة الحساب من الملف الجسدي</string>
     <string name="settings_save">حفظ</string>
     <string name="settings_body_profile_title">الملف الجسدي</string>
@@ -53,7 +79,8 @@
     <string name="settings_ok">حسنًا</string>
     <string name="settings_cancel">إلغاء</string>
     <string name="settings_quick_amounts_title">الكميات السريعة</string>
-    <string name="settings_quick_amount_label">الكمية السريعة %1$s (مل)</string>
+    <string name="settings_quick_amount_label">الكمية السريعة %1$s (%2$s)</string>
+    <string name="settings_units_title">الوحدات</string>
     <string name="settings_reminders_title">التذكيرات</string>
     <string name="settings_reminders_enabled">تفعيل التذكيرات</string>
     <string name="settings_reminder_mode_label">النمط</string>
@@ -95,15 +122,15 @@
     <string name="history_stat_none">—</string>
     <string name="history_empty">يبدأ سجلك اليوم — عُد غدًا لمتابعة سلسلتك.</string>
     <string name="history_week_chart_title">آخر 7 أيام</string>
-    <string name="history_week_chart_day_record">%1$s: %2$s من %3$s مل</string>
+    <string name="history_week_chart_day_record">%1$s: %2$s من %3$s</string>
     <string name="history_week_chart_day_none">%1$s: لا يوجد سجل</string>
-    <string name="history_heatmap_cell_record">%1$s: %2$s من %3$s مل (%4$s%%)</string>
+    <string name="history_heatmap_cell_record">%1$s: %2$s من %3$s (%4$s%%)</string>
     <string name="history_heatmap_cell_none">%1$s: لا يوجد سجل</string>
     <string name="history_day_detail_empty">لا توجد مشروبات في هذا اليوم</string>
     <string name="widget_small_label">Hydrate · مصغّر (2×2)</string>
     <string name="widget_wide_label">Hydrate · عريض (4×2)</string>
     <string name="widget_small_description">تقدّم الماء اليوم وزر إضافة سريعة</string>
     <string name="widget_wide_description">تقدّم الماء اليوم وثلاثة أزرار للكميات السريعة</string>
-    <string name="widget_progress_a11y">%1$s من %2$s مليلتر، فتح اليوم</string>
-    <string name="widget_add_a11y">إضافة %1$s مل</string>
+    <string name="widget_progress_a11y">%1$s من %2$s، فتح اليوم</string>
+    <string name="widget_add_a11y">إضافة %1$s</string>
 </resources>

@@ -24,6 +24,7 @@ import com.ahmedtaha.hydrate.intake.IntakeSource
 import com.ahmedtaha.hydrate.intake.RecordIntake
 import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import com.ahmedtaha.hydrate.settings.SettingsRepository
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -60,7 +61,7 @@ class WaterWidgetTest {
     provideComposable {
       GlanceTheme {
         WaterWidgetContent(
-          state = WaterWidgetState(progressMl = 1250, goalMl = 2500, quickAmountsMl = listOf(250, 500, 750)),
+          state = WaterWidgetState(progressMl = 1250, goalMl = 2500, quickAmountsMl = listOf(250, 500, 750), unit = VolumeUnit.ML),
           showAllQuickAmounts = false,
         )
       }
@@ -70,7 +71,7 @@ class WaterWidgetTest {
     onNode(isLinearProgressIndicator(0.5f)).assertExists()
     onNode(hasStartActivityClickAction<MainActivity>()).assertExists()
     onNode(hasText("+250")).assertExists()
-    onNode(hasContentDescription("Add 250 ml")).assertExists()
+    onNode(hasContentDescription("Add 250 millilitres")).assertExists()
     onNode(
         hasRunCallbackClickAction<RecordIntakeAction>(
           actionParametersOf(RecordIntakeAction.AMOUNT_KEY to 250)
@@ -87,7 +88,7 @@ class WaterWidgetTest {
     provideComposable {
       GlanceTheme {
         WaterWidgetContent(
-          state = WaterWidgetState(progressMl = 1250, goalMl = 2500, quickAmountsMl = listOf(250, 500, 750)),
+          state = WaterWidgetState(progressMl = 1250, goalMl = 2500, quickAmountsMl = listOf(250, 500, 750), unit = VolumeUnit.ML),
           showAllQuickAmounts = true,
         )
       }
@@ -99,9 +100,9 @@ class WaterWidgetTest {
     onNode(hasText("+250")).assertExists()
     onNode(hasText("+500")).assertExists()
     onNode(hasText("+750")).assertExists()
-    onNode(hasContentDescription("Add 250 ml")).assertExists()
-    onNode(hasContentDescription("Add 500 ml")).assertExists()
-    onNode(hasContentDescription("Add 750 ml")).assertExists()
+    onNode(hasContentDescription("Add 250 millilitres")).assertExists()
+    onNode(hasContentDescription("Add 500 millilitres")).assertExists()
+    onNode(hasContentDescription("Add 750 millilitres")).assertExists()
   }
 
   @Test
@@ -110,7 +111,7 @@ class WaterWidgetTest {
     provideComposable {
       GlanceTheme {
         WaterWidgetContent(
-          state = WaterWidgetState(progressMl = 0, goalMl = 0, quickAmountsMl = listOf(250, 500, 750)),
+          state = WaterWidgetState(progressMl = 0, goalMl = 0, quickAmountsMl = listOf(250, 500, 750), unit = VolumeUnit.ML),
           showAllQuickAmounts = false,
         )
       }
@@ -118,6 +119,32 @@ class WaterWidgetTest {
 
     onNode(hasText("0 / 0 ml")).assertExists()
     onNode(isLinearProgressIndicator(0f)).assertExists()
+  }
+
+  @Test
+  fun wideWidget_inFlOz_formatsProgressAndButtonsInFlOz_whileActionCarriesMl() = runGlanceAppWidgetUnitTest {
+    setContext(context)
+    provideComposable {
+      GlanceTheme {
+        WaterWidgetContent(
+          state = WaterWidgetState(progressMl = 1250, goalMl = 2500, quickAmountsMl = listOf(250, 500, 750), unit = VolumeUnit.FL_OZ),
+          showAllQuickAmounts = true,
+        )
+      }
+    }
+
+    onNode(hasText("42 / 85 fl oz")).assertExists()
+    onNode(hasContentDescription("42 of 85 fluid ounces, open Today")).assertExists()
+    onNode(hasText("+8")).assertExists()
+    onNode(hasText("+17")).assertExists()
+    onNode(hasText("+25")).assertExists()
+    onNode(hasContentDescription("Add 8 fluid ounces")).assertExists()
+    onNode(
+        hasRunCallbackClickAction<RecordIntakeAction>(
+          actionParametersOf(RecordIntakeAction.AMOUNT_KEY to 250)
+        )
+      )
+      .assertExists()
   }
 
   @Test
@@ -143,7 +170,7 @@ class WaterWidgetTest {
       val repo = IntakeRepository(db.intakeDao(), db.dayRecordDao(), settings, clock)
       val state = loadWaterWidgetState(repo, settings)
 
-      assertEquals(WaterWidgetState(progressMl = 500, goalMl = 2200, quickAmountsMl = listOf(200, 400, 600)), state)
+      assertEquals(WaterWidgetState(progressMl = 500, goalMl = 2200, quickAmountsMl = listOf(200, 400, 600), unit = VolumeUnit.ML), state)
     } finally {
       db.close()
       scope.cancel()

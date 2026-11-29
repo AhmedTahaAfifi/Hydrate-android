@@ -1,5 +1,9 @@
 package com.ahmedtaha.hydrate.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -190,6 +194,101 @@ class SettingsContentTest {
     assertEquals(true, dynamic)
   }
 
+  @Test
+  fun unitChip_callsOnUnitChange() {
+    var unit: VolumeUnit? = null
+    setSettings(onUnitChange = { unit = it })
+
+    rule.onNodeWithText("ml").performScrollTo().assertIsSelected()
+    rule.onNodeWithText("fl oz").performScrollTo().performClick()
+
+    assertEquals(VolumeUnit.FL_OZ, unit)
+  }
+
+  @Test
+  fun flOzGoalAndQuickAmounts_convertInputToMl_andValidateConvertedRange() {
+    var savedGoal: Int? = null
+    var savedAmounts: List<Int>? = null
+    setSettings(
+      state = SettingsUiState(dailyGoalMl = 2500, settings = Settings(unit = VolumeUnit.FL_OZ)),
+      onGoalChange = { savedGoal = it },
+      onQuickAmountsChange = { savedAmounts = it },
+    )
+
+    rule.onNodeWithText("Save").assertIsNotEnabled()
+    rule.onNodeWithText("Goal (fl oz)").performTextReplacement("339")
+    rule.onNodeWithText("Enter 17–338 fl oz").performScrollTo()
+    rule.onNodeWithText("Save").assertIsNotEnabled()
+
+    rule.onNodeWithText("Goal (fl oz)").performScrollTo().performTextReplacement("90")
+    rule.onNodeWithText("Save").assertIsEnabled().performClick()
+    assertEquals(2662, savedGoal)
+
+    // Only field 2 is edited (17 -> 16 fl oz = 473 ml); fields 1 & 3 keep exact stored 250 & 750 ml.
+    rule.onNodeWithText("Quick Amount 2 (fl oz)").performScrollTo().performTextReplacement("16")
+    rule.onNodeWithText("Quick Amount 2 (fl oz)").performImeAction()
+    assertEquals(listOf(250, 473, 750), savedAmounts)
+  }
+
+  @Test
+  fun uneditedFields_doNotDriftAcrossFlOzDisplayAndUnitToggle() {
+    var goalChanges = 0
+    var quickAmountChanges = 0
+    var storedGoalMl = 2500
+    var storedQuickAmountsMl = listOf(250, 500, 750)
+
+    rule.setContent {
+      var unit by remember { mutableStateOf(VolumeUnit.ML) }
+      HydrateTheme(unit = unit) {
+        SettingsContent(
+          state = SettingsUiState(dailyGoalMl = storedGoalMl, settings = Settings(quickAmountsMl = storedQuickAmountsMl, unit = unit)),
+          onGoalChange = { goalChanges++; storedGoalMl = it },
+          onWeightChange = {},
+          onActivityLevelChange = {},
+          onWakeTimeChange = {},
+          onSleepTimeChange = {},
+          onQuickAmountsChange = { quickAmountChanges++; storedQuickAmountsMl = it },
+          onReminderModeChange = {},
+          onIntervalChange = {},
+          onRemindersEnabledChange = {},
+          onUnitChange = { unit = it },
+          onDynamicColorChange = {},
+        )
+      }
+    }
+
+    // Toggle ML -> FL_OZ, focus & blur unedited fields, press Done on goal, then toggle back to ML.
+    rule.onNodeWithText("fl oz").performScrollTo().performClick()
+    rule.onNodeWithText("85").performScrollTo()
+    rule.onNodeWithText("Save").assertIsNotEnabled()
+    rule.onNodeWithText("Goal (fl oz)").performImeAction()
+    rule.onNodeWithText("Quick Amount 1 (fl oz)").performScrollTo().performImeAction()
+    rule.onNodeWithText("ml").performScrollTo().performClick()
+
+    assertEquals(0, goalChanges)
+    assertEquals(0, quickAmountChanges)
+    assertEquals(2500, storedGoalMl)
+    assertEquals(listOf(250, 500, 750), storedQuickAmountsMl)
+    rule.onNodeWithText("2500").performScrollTo()
+    rule.onNodeWithText("250").performScrollTo()
+  }
+
+  @Test
+  fun recalculateInFlOz_savesExactSuggestedGoalWithoutRoundingDrift() {
+    var savedGoal: Int? = null
+    // 70 kg, MODERATE -> suggestedGoalMl = 2650 (90 fl oz); current dailyGoalMl = 2662 (also 90 fl oz).
+    setSettings(
+      state = SettingsUiState(dailyGoalMl = 2662, settings = Settings(unit = VolumeUnit.FL_OZ)),
+      onGoalChange = { savedGoal = it },
+    )
+
+    rule.onNodeWithText("Save").assertIsNotEnabled()
+    rule.onNodeWithText("Recalculate from profile").performClick()
+    rule.onNodeWithText("Save").assertIsEnabled().performClick()
+
+    assertEquals(2650, savedGoal)
+  }
+
   private fun setSettings(
     state: SettingsUiState = SettingsUiState(dailyGoalMl = 2500),
     onGoalChange: (Int) -> Unit = {},
@@ -201,10 +300,11 @@ class SettingsContentTest {
     onReminderModeChange: (ReminderMode) -> Unit = {},
     onIntervalChange: (Int) -> Unit = {},
     onRemindersEnabledChange: (Boolean) -> Unit = {},
+    onUnitChange: (VolumeUnit) -> Unit = {},
     onDynamicColorChange: (Boolean) -> Unit = {},
   ) {
     rule.setContent {
-      HydrateTheme {
+      HydrateTheme(unit = state.settings.unit) {
         SettingsContent(
           state = state,
           onGoalChange = onGoalChange,
@@ -216,6 +316,7 @@ class SettingsContentTest {
           onReminderModeChange = onReminderModeChange,
           onIntervalChange = onIntervalChange,
           onRemindersEnabledChange = onRemindersEnabledChange,
+          onUnitChange = onUnitChange,
           onDynamicColorChange = onDynamicColorChange,
         )
       }

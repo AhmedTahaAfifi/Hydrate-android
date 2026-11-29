@@ -16,6 +16,7 @@ import com.ahmedtaha.hydrate.intake.IntakeRepository
 import com.ahmedtaha.hydrate.intake.IntakeSource
 import com.ahmedtaha.hydrate.intake.RecordIntake
 import com.ahmedtaha.hydrate.settings.SettingsRepository
+import com.ahmedtaha.hydrate.settings.VolumeUnit
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -78,7 +79,7 @@ class ReminderActionsTest {
     val repo = IntakeRepository(db.intakeDao(), db.dayRecordDao(), settings, clock)
     scheduler = ReminderScheduler(context, repo, db.intakeDao(), db.dayRecordDao(), settings, clock)
     val recordIntake = RecordIntake(db, repo, db.intakeDao(), db.dayRecordDao(), scheduler, clock)
-    actions = ReminderActions(context, recordIntake, scheduler)
+    actions = ReminderActions(context, recordIntake, scheduler, settings)
     runBlocking { settings.setOnboarded(true) }
   }
 
@@ -178,6 +179,21 @@ class ReminderActionsTest {
     val goalReached = notifications.getNotification(2)
     assertEquals("goal_reached", goalReached.channelId)
     assertEquals("Goal reached", goalReached.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+  }
+
+  @Test
+  fun flOzUnit_formatsReminderAndConfirmationInFlOz() = runTest {
+    settings.setUnit(VolumeUnit.FL_OZ)
+    scheduler.onAlarm()
+
+    val reminder = notifications.allNotifications.single()
+    assertTrue(reminder.extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("85 fl oz"))
+    assertEquals(listOf("+8 fl oz", "Snooze 15 min"), reminder.actions.map { it.title.toString() })
+
+    actions.record(250)
+
+    val confirmation = notifications.allNotifications.single()
+    assertEquals("Added 8 fl oz ✓", confirmation.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
   }
 
   private fun at(local: String): Instant = LocalDateTime.parse(local).atZone(dubai).toInstant()

@@ -40,7 +40,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.ahmedtaha.hydrate.R
+import com.ahmedtaha.hydrate.core.designsystem.LocalVolumeUnit
 import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.formatUnitNumber
+import com.ahmedtaha.hydrate.core.designsystem.formatVolume
 import com.ahmedtaha.hydrate.goal.DayRecordProgress
 import com.ahmedtaha.hydrate.goal.isGoalReached
 import com.ahmedtaha.hydrate.intake.IntakeEntity
@@ -62,6 +65,7 @@ internal fun WeekBarChart(
   modifier: Modifier = Modifier,
 ) {
   val locale = LocalConfiguration.current.locales[0]
+  val unit = LocalVolumeUnit.current
   val weekDays = remember(today) { (6L downTo 0L).map { today.minusDays(it) } }
   val records = remember(weekDays, byDay) { weekDays.map { it to byDay[it] } }
   val maxMl =
@@ -74,7 +78,12 @@ internal fun WeekBarChart(
     records.map { (day, rec) ->
       val label = day.format(dateFormatter)
       if (rec != null) {
-        stringResource(R.string.history_week_chart_day_record, label, formatNumber(rec.progressMl), formatNumber(rec.goalMl))
+        stringResource(
+          R.string.history_week_chart_day_record,
+          label,
+          formatUnitNumber(rec.progressMl, unit),
+          formatVolume(rec.goalMl, unit, spoken = true),
+        )
       } else {
         stringResource(R.string.history_week_chart_day_none, label)
       }
@@ -268,6 +277,7 @@ private fun HeatMapCell(
   val outlineVariant = MaterialTheme.colorScheme.outlineVariant
   val fillColor = record?.let { lerp(surfaceContainerHigh, primary, intensity) }
 
+  val unit = LocalVolumeUnit.current
   val fullDate = date.format(fullDateFormatter)
   val description =
     when {
@@ -277,8 +287,8 @@ private fun HeatMapCell(
         stringResource(
           R.string.history_heatmap_cell_record,
           fullDate,
-          formatNumber(record.progressMl),
-          formatNumber(record.goalMl),
+          formatUnitNumber(record.progressMl, unit),
+          formatVolume(record.goalMl, unit, spoken = true),
           formatNumber(percent),
         )
       }
