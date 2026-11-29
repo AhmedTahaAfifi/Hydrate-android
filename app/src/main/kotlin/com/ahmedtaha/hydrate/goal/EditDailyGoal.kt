@@ -40,7 +40,7 @@ constructor(
           val old = checkNotNull(dayRecordDao.get(dayEpoch)) { "missing DayRecord for $today" }.goalMl
           val progress = intakeDao.progress(dayEpoch)
           dayRecordDao.updateGoal(dayEpoch, goalMl)
-          old > progress && goalMl <= progress
+          !isGoalReached(progress, old) && isGoalReached(progress, goalMl)
         }
       settings.setDailyGoalMl(goalMl)
       scheduler.reschedule()
@@ -52,7 +52,7 @@ constructor(
   companion object {
     val VALID_GOAL_ML = 500..10000
 
-    // ponytail: process-wide lock; fine for one rare user action.
+    // ponytail: one process-wide lock serializes every goal edit; key it per Hydration Day if edits ever get frequent.
     private val LOCK = Mutex()
   }
 }

@@ -3,6 +3,7 @@ package com.ahmedtaha.hydrate.intake
 import androidx.room.withTransaction
 import com.ahmedtaha.hydrate.core.db.HydrateDatabase
 import com.ahmedtaha.hydrate.goal.DayRecordDao
+import com.ahmedtaha.hydrate.goal.isGoalReached
 import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import java.time.Clock
 import javax.inject.Inject
@@ -39,7 +40,7 @@ constructor(
               source = source,
             )
           )
-        RecordResult(id, before < goalMl && before + amountMl >= goalMl)
+        RecordResult(id, !isGoalReached(before, goalMl) && isGoalReached(before + amountMl, goalMl))
       }
     scheduler.reschedule()
     return result

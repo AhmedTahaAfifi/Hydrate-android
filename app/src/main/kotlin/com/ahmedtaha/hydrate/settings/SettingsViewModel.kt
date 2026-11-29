@@ -18,7 +18,10 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** [dailyGoalMl] is today's Day Record goal (DESIGN.md §2.1); everything else is the stored [settings]. */
+/**
+ * [dailyGoalMl] is today's Day Record goal (DESIGN.md §2.1 Goal source). [settings] carries the same
+ * value in its own `dailyGoalMl`, so the stored Daily Goal setting never reaches the UI.
+ */
 data class SettingsUiState(val dailyGoalMl: Int, val settings: Settings = Settings()) {
   val suggestedGoalMl: Int = GoalSuggester.suggest(settings.weightKg, settings.activityLevel)
 }
@@ -40,8 +43,8 @@ constructor(
     combine(
       day.flatMapLatest { d -> repo.observe(d).onStart { repo.ensureDayRecord(d) } },
       settings.settings,
-    ) { today, s ->
-      SettingsUiState(dailyGoalMl = today.goalMl, settings = s)
+    ) { todayIntakes, stored ->
+      SettingsUiState(dailyGoalMl = todayIntakes.goalMl, settings = stored.copy(dailyGoalMl = todayIntakes.goalMl))
     }
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -50,7 +53,10 @@ constructor(
     viewModelScope.launch { editDailyGoal(goalMl) }
   }
 
-  fun onWeightChange(weightKg: Int) = write { setWeightKg(weightKg) }
+  fun onWeightChange(weightKg: Int) {
+    require(weightKg in VALID_WEIGHT_KG) { "weight out of range: $weightKg" }
+    write { setWeightKg(weightKg) }
+  }
 
   fun onActivityLevelChange(level: ActivityLevel) = write { setActivityLevel(level) }
 
@@ -60,13 +66,16 @@ constructor(
   fun onSleepTimeChange(time: LocalTime) = write { setSleepTime(time) }
 
   fun onQuickAmountsChange(amountsMl: List<Int>) {
-    require(amountsMl.all { it in RecordIntake.VALID_AMOUNT_ML }) { "quick amount out of range: $amountsMl" }
+    require(amountsMl.size == 3 && amountsMl.all { it in RecordIntake.VALID_AMOUNT_ML }) { "need 3 in-range Quick Amounts: $amountsMl" }
     write { setQuickAmountsMl(amountsMl) }
   }
 
   fun onReminderModeChange(mode: ReminderMode) = write { setReminderMode(mode) }
 
-  fun onIntervalChange(minutes: Int) = write { setIntervalMinutes(minutes) }
+  fun onIntervalChange(minutes: Int) {
+    require(minutes in VALID_INTERVAL_MIN) { "interval out of range: $minutes" }
+    write { setIntervalMinutes(minutes) }
+  }
 
   fun onRemindersEnabledChange(enabled: Boolean) = write { setRemindersEnabled(enabled) }
 
@@ -75,5 +84,10 @@ constructor(
   // Reminder reschedule follows every settings change (ReminderScheduler.followSettings).
   private fun write(block: suspend SettingsRepository.() -> Unit) {
     viewModelScope.launch { settings.block() }
+  }
+
+  companion object {
+    val VALID_WEIGHT_KG = 20..300
+    val VALID_INTERVAL_MIN = 15..240
   }
 }

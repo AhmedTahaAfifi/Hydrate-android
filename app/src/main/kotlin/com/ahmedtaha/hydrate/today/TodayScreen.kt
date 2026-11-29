@@ -69,12 +69,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.core.designsystem.WaterGlass
+import com.ahmedtaha.hydrate.core.designsystem.formatNumber
 import com.ahmedtaha.hydrate.core.designsystem.rememberReducedMotion
 import com.ahmedtaha.hydrate.intake.DayIntakes
 import com.ahmedtaha.hydrate.intake.IntakeEntity
 import com.ahmedtaha.hydrate.intake.IntakeSource
 import com.ahmedtaha.hydrate.intake.RecordIntake
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -98,8 +98,8 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
         is TodayEvent.IntakeRemoved -> {
           val message =
             when (event) {
-              is TodayEvent.IntakeAdded -> resources.getString(R.string.intake_added, formatMl(event.amountMl))
-              is TodayEvent.IntakeRemoved -> resources.getString(R.string.intake_removed, formatMl(event.intake.amountMl))
+              is TodayEvent.IntakeAdded -> resources.getString(R.string.intake_added, formatNumber(event.amountMl))
+              is TodayEvent.IntakeRemoved -> resources.getString(R.string.intake_removed, formatNumber(event.intake.amountMl))
             }
           // One snackbar at a time: a new Intake replaces the previous undo (Motion spec #4).
           snackbarJob?.cancel()
@@ -146,7 +146,7 @@ internal fun TodayContent(
 ) {
   val today = state.today
   val haptic = LocalHapticFeedback.current
-  val reached = today.progressMl >= today.goalMl
+  val reached = today.goalReached
   val reduceMotion = rememberReducedMotion()
 
   // Coral pulse ×3 + strong haptic on Goal Reached (Motion spec #5).
@@ -192,8 +192,8 @@ internal fun TodayContent(
     }
     item {
       Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val progress = formatMl(today.progressMl)
-        val goal = formatMl(today.goalMl)
+        val progress = formatNumber(today.progressMl)
+        val goal = formatNumber(today.goalMl)
         WaterGlass(
           progress = today.progressMl.toFloat() / today.goalMl,
           contentDescription = stringResource(R.string.glass_a11y, progress, goal),
@@ -238,7 +238,7 @@ internal fun TodayContent(
               contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
           ) {
-            Text(stringResource(R.string.quick_add, formatMl(ml)), fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.quick_add, formatNumber(ml)), fontWeight = FontWeight.Bold)
           }
         }
         OutlinedButton(onClick = { showCustom = true }, modifier = Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) {
@@ -305,7 +305,7 @@ private fun IntakeRow(intake: IntakeEntity, onDelete: () -> Unit, modifier: Modi
             modifier = Modifier.size(18.dp),
             tint = MaterialTheme.colorScheme.primary,
           )
-          Text(stringResource(R.string.amount_ml, formatMl(intake.amountMl)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+          Text(stringResource(R.string.amount_ml, formatNumber(intake.amountMl)), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
         }
         Text(
           Instant.ofEpochMilli(intake.recordedAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
@@ -341,7 +341,6 @@ private fun CustomAmountSheet(onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
   }
 }
 
-private fun formatMl(ml: Int): String = NumberFormat.getIntegerInstance().format(ml)
 
 @Preview(showBackground = true, heightDp = 844, widthDp = 390)
 @Composable

@@ -2,6 +2,7 @@ package com.ahmedtaha.hydrate.intake
 
 import com.ahmedtaha.hydrate.goal.DayRecordDao
 import com.ahmedtaha.hydrate.goal.DayRecordEntity
+import com.ahmedtaha.hydrate.goal.isGoalReached
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import java.time.Clock
 import java.time.LocalDate
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.merge
 /** One Hydration Day as the UI sees it; Progress is derived, never stored (DESIGN.md §2.5). */
 data class DayIntakes(val day: LocalDate, val goalMl: Int, val intakes: List<IntakeEntity>) {
   val progressMl: Int = intakes.sumOf { it.amountMl }
+  val goalReached: Boolean = isGoalReached(progressMl, goalMl)
 }
 
 @Singleton
@@ -37,6 +39,7 @@ constructor(
    * The current Hydration Day, re-resolved when wake time changes and once a minute so screens
    * roll over at wake time.
    */
+  // ponytail: one-minute poll, so screens roll over up to 60 s after wake time; tick at the next wake instant if that matters.
   fun currentDayFlow(): Flow<LocalDate> =
     merge<Any>(
         flow {

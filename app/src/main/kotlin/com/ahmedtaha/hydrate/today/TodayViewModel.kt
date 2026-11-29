@@ -73,7 +73,7 @@ constructor(
     merge(
       _events.receiveAsFlow(),
       goalReachedSignal.events
-        .filter { day -> day == repo.currentDay() && repo.observe(day).first().let { it.progressMl >= it.goalMl } }
+        .filter { day -> day == repo.currentDay() && repo.observe(day).first().goalReached }
         .map { TodayEvent.GoalReached },
     )
 

@@ -1,5 +1,6 @@
 package com.ahmedtaha.hydrate.reminder
 
+import com.ahmedtaha.hydrate.goal.isGoalReached
 import com.ahmedtaha.hydrate.intake.HydrationDayResolver
 import com.ahmedtaha.hydrate.settings.ReminderMode
 import com.ahmedtaha.hydrate.settings.Settings
@@ -24,7 +25,7 @@ object ReminderPlanner {
     val day = HydrationDayResolver.resolve(now, zone, settings.wakeTime)
     val sleepAt = sleepAt(day, zone, settings)
     if (now >= sleepAt) return firstReminderOfNextDay(now, zone, settings)
-    if (progressMl >= goalMl) return null
+    if (isGoalReached(progressMl, goalMl)) return null
 
     if (settings.reminderMode == ReminderMode.INTERVAL) {
       // Grid anchored at today's wake time: wake + k·N, first slot strictly after now.

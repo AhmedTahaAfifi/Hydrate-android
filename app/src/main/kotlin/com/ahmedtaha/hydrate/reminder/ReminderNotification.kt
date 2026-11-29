@@ -13,7 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ahmedtaha.hydrate.MainActivity
 import com.ahmedtaha.hydrate.R
-import java.text.NumberFormat
+import com.ahmedtaha.hydrate.core.designsystem.formatNumber
 
 private const val REMINDER_CHANNEL = "reminders"
 private const val REMINDER_NOTIFICATION_ID = 1
@@ -49,7 +49,7 @@ fun postReminder(context: Context, remainingMl: Int) {
     NotificationCompat.Builder(context, REMINDER_CHANNEL)
       .setSmallIcon(R.drawable.ic_stat_drop)
       .setContentTitle(context.getString(R.string.reminder_title))
-      .setContentText(context.getString(R.string.reminder_text, NumberFormat.getIntegerInstance().format(remainingMl)))
+      .setContentText(context.getString(R.string.reminder_text, formatNumber(remainingMl)))
       .setContentIntent(open)
       .setAutoCancel(true)
       .build()

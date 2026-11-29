@@ -56,18 +56,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.core.designsystem.formatDigits
+import com.ahmedtaha.hydrate.core.designsystem.formatNumber
+import com.ahmedtaha.hydrate.core.designsystem.parseDigits
 import com.ahmedtaha.hydrate.goal.EditDailyGoal
 import com.ahmedtaha.hydrate.intake.RecordIntake
-import java.text.NumberFormat
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-
-private val VALID_WEIGHT_KG = 20..300
 
 // ponytail: fixed choices instead of free input (60 min is the default); a stored value outside them is shown as an extra chip.
 private val INTERVAL_CHOICES_MIN = listOf(30, 45, 60, 90, 120)
 
-private fun formatInt(n: Int): String = NumberFormat.getIntegerInstance().format(n)
+private fun String.toIntIn(range: IntRange): Int? = parseDigits(this)?.takeIf { it in range }
 
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -108,7 +108,7 @@ internal fun SettingsContent(
   onDynamicColorChange: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val s = state.settings
+  val settings = state.settings
   Column(
     modifier =
       modifier
@@ -128,20 +128,20 @@ internal fun SettingsContent(
       onGoalChange = onGoalChange,
     )
     BodyProfileSection(
-      weightKg = s.weightKg,
-      activityLevel = s.activityLevel,
+      weightKg = settings.weightKg,
+      activityLevel = settings.activityLevel,
       onWeightChange = onWeightChange,
       onActivityLevelChange = onActivityLevelChange,
     )
     SectionCard(title = stringResource(R.string.settings_awake_window_title)) {
-      TimeRow(stringResource(R.string.settings_wake_time), s.wakeTime, onWakeTimeChange)
-      TimeRow(stringResource(R.string.settings_sleep_time), s.sleepTime, onSleepTimeChange)
+      TimeRow(stringResource(R.string.settings_wake_time), settings.wakeTime, onWakeTimeChange)
+      TimeRow(stringResource(R.string.settings_sleep_time), settings.sleepTime, onSleepTimeChange)
     }
-    QuickAmountsSection(amountsMl = s.quickAmountsMl, onQuickAmountsChange = onQuickAmountsChange)
+    QuickAmountsSection(amountsMl = settings.quickAmountsMl, onQuickAmountsChange = onQuickAmountsChange)
     RemindersSection(
-      enabled = s.remindersEnabled,
-      mode = s.reminderMode,
-      intervalMinutes = s.intervalMinutes,
+      enabled = settings.remindersEnabled,
+      mode = settings.reminderMode,
+      intervalMinutes = settings.intervalMinutes,
       onEnabledChange = onRemindersEnabledChange,
       onModeChange = onReminderModeChange,
       onIntervalChange = onIntervalChange,
@@ -149,7 +149,7 @@ internal fun SettingsContent(
     // Dynamic color needs Material You (API 31+); HydrateTheme ignores it below that.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       SectionCard(title = stringResource(R.string.settings_appearance_title)) {
-        SwitchRow(stringResource(R.string.settings_dynamic_color), s.dynamicColor, onDynamicColorChange)
+        SwitchRow(stringResource(R.string.settings_dynamic_color), settings.dynamicColor, onDynamicColorChange)
       }
     }
   }
@@ -162,8 +162,8 @@ private fun DailyGoalSection(
   onGoalChange: (Int) -> Unit,
 ) {
   val focusManager = LocalFocusManager.current
-  var goalText by rememberSaveable(dailyGoalMl) { mutableStateOf(dailyGoalMl.toString()) }
-  val parsedGoal = goalText.toIntOrNull()?.takeIf { it in EditDailyGoal.VALID_GOAL_ML }
+  var goalText by rememberSaveable(dailyGoalMl) { mutableStateOf(formatDigits(dailyGoalMl)) }
+  val parsedGoal = goalText.toIntIn(EditDailyGoal.VALID_GOAL_ML)
   val canSave = parsedGoal != null && parsedGoal != dailyGoalMl
 
   fun saveGoal() {
@@ -188,7 +188,7 @@ private fun DailyGoalSection(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       TextButton(
-        onClick = { goalText = suggestedGoalMl.toString() },
+        onClick = { goalText = formatDigits(suggestedGoalMl) },
         modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp),
       ) {
         Text(stringResource(R.string.settings_recalculate_from_profile))
@@ -204,7 +204,6 @@ private fun DailyGoalSection(
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BodyProfileSection(
   weightKg: Int,
@@ -213,11 +212,11 @@ private fun BodyProfileSection(
   onActivityLevelChange: (ActivityLevel) -> Unit,
 ) {
   val focusManager = LocalFocusManager.current
-  var weightText by rememberSaveable(weightKg) { mutableStateOf(weightKg.toString()) }
+  var weightText by rememberSaveable(weightKg) { mutableStateOf(formatDigits(weightKg)) }
   var submittedWeight by remember(weightKg) { mutableStateOf<Int?>(null) }
 
   fun commitWeight() {
-    val valid = weightText.toIntOrNull()?.takeIf { it in VALID_WEIGHT_KG } ?: return
+    val valid = weightText.toIntIn(SettingsViewModel.VALID_WEIGHT_KG) ?: return
     if (valid != weightKg && valid != submittedWeight) {
       submittedWeight = valid
       onWeightChange(valid)
@@ -232,7 +231,7 @@ private fun BodyProfileSection(
         submittedWeight = null
       },
       label = stringResource(R.string.settings_weight_label),
-      range = VALID_WEIGHT_KG,
+      range = SettingsViewModel.VALID_WEIGHT_KG,
       errorRes = R.string.settings_weight_range_error,
       onDone = {
         commitWeight()
@@ -240,21 +239,13 @@ private fun BodyProfileSection(
       },
       modifier = Modifier.onFocusChanged { focus -> if (!focus.isFocused) commitWeight() },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      FieldLabel(stringResource(R.string.settings_activity_level_label))
-      FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        ActivityLevel.entries.forEach { level ->
-          FilterChip(
-            selected = activityLevel == level,
-            onClick = { onActivityLevelChange(level) },
-            label = { Text(stringResource(level.labelRes())) },
-            modifier = Modifier.heightIn(min = 48.dp),
-          )
-        }
-      }
+    ChipGroup(
+      label = stringResource(R.string.settings_activity_level_label),
+      options = ActivityLevel.entries,
+      selected = activityLevel,
+      onSelect = onActivityLevelChange,
+    ) {
+      stringResource(it.labelRes())
     }
   }
 }
@@ -263,13 +254,13 @@ private fun BodyProfileSection(
 @Composable
 private fun QuickAmountsSection(amountsMl: List<Int>, onQuickAmountsChange: (List<Int>) -> Unit) {
   val focusManager = LocalFocusManager.current
-  // ponytail: not saveable, so an unsaved edit is lost on rotation; Done/focus loss saves first.
-  val texts = remember(amountsMl) { amountsMl.map { mutableStateOf(it.toString()) } }
+  // ponytail: plain remember, so an unsaved or invalid edit is lost on rotation; rememberSaveable with a list Saver if that bites.
+  val texts = remember(amountsMl) { amountsMl.map { mutableStateOf(formatDigits(it)) } }
   // Done clears focus, which commits again before DataStore echoes the new amounts back.
   var submitted by remember(amountsMl) { mutableStateOf<List<Int>?>(null) }
 
   fun commit() {
-    val parsed = texts.map { t -> t.value.toIntOrNull()?.takeIf { it in RecordIntake.VALID_AMOUNT_ML } ?: return }
+    val parsed = texts.map { t -> t.value.toIntIn(RecordIntake.VALID_AMOUNT_ML) ?: return }
     if (parsed != amountsMl && parsed != submitted) {
       submitted = parsed
       onQuickAmountsChange(parsed)
@@ -281,7 +272,7 @@ private fun QuickAmountsSection(amountsMl: List<Int>, onQuickAmountsChange: (Lis
       NumberField(
         value = text.value,
         onValueChange = { text.value = it },
-        label = stringResource(R.string.settings_quick_amount_label, formatInt(i + 1)),
+        label = stringResource(R.string.settings_quick_amount_label, formatNumber(i + 1)),
         range = RecordIntake.VALID_AMOUNT_ML,
         errorRes = R.string.settings_ml_range_error,
         onDone = {
@@ -294,7 +285,6 @@ private fun QuickAmountsSection(amountsMl: List<Int>, onQuickAmountsChange: (Lis
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RemindersSection(
   enabled: Boolean,
@@ -306,32 +296,22 @@ private fun RemindersSection(
 ) {
   SectionCard(title = stringResource(R.string.settings_reminders_title)) {
     SwitchRow(stringResource(R.string.settings_reminders_enabled), enabled, onEnabledChange)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      FieldLabel(stringResource(R.string.settings_reminder_mode_label))
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ReminderMode.entries.forEach { m ->
-          FilterChip(
-            selected = mode == m,
-            onClick = { onModeChange(m) },
-            label = { Text(stringResource(m.labelRes())) },
-            modifier = Modifier.heightIn(min = 48.dp),
-          )
-        }
-      }
+    ChipGroup(
+      label = stringResource(R.string.settings_reminder_mode_label),
+      options = ReminderMode.entries,
+      selected = mode,
+      onSelect = onModeChange,
+    ) {
+      stringResource(it.labelRes())
     }
     if (mode == ReminderMode.INTERVAL) {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel(stringResource(R.string.settings_interval_label))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          (INTERVAL_CHOICES_MIN + intervalMinutes).distinct().sorted().forEach { minutes ->
-            FilterChip(
-              selected = intervalMinutes == minutes,
-              onClick = { onIntervalChange(minutes) },
-              label = { Text(stringResource(R.string.settings_interval_minutes, formatInt(minutes))) },
-              modifier = Modifier.heightIn(min = 48.dp),
-            )
-          }
-        }
+      ChipGroup(
+        label = stringResource(R.string.settings_interval_label),
+        options = (INTERVAL_CHOICES_MIN + intervalMinutes).distinct().sorted(),
+        selected = intervalMinutes,
+        onSelect = onIntervalChange,
+      ) {
+        stringResource(R.string.settings_interval_minutes, formatNumber(it))
       }
     }
   }
@@ -407,7 +387,7 @@ private fun NumberField(
   onDone: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val invalid = value.isNotEmpty() && value.toIntOrNull()?.takeIf { it in range } == null
+  val invalid = value.isNotEmpty() && value.toIntIn(range) == null
   OutlinedTextField(
     value = value,
     onValueChange = { new -> onValueChange(new.filter(Char::isDigit).take(range.last.toString().length)) },
@@ -416,7 +396,7 @@ private fun NumberField(
     isError = invalid,
     supportingText =
       if (invalid) {
-        { Text(stringResource(errorRes, formatInt(range.first), formatInt(range.last))) }
+        { Text(stringResource(errorRes, formatNumber(range.first), formatNumber(range.last))) }
       } else {
         null
       },
@@ -424,6 +404,30 @@ private fun NumberField(
     keyboardActions = KeyboardActions(onDone = { onDone() }),
     modifier = modifier.fillMaxWidth(),
   )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ChipGroup(
+  label: String,
+  options: List<T>,
+  selected: T,
+  onSelect: (T) -> Unit,
+  optionLabel: @Composable (T) -> String,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FieldLabel(label)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      options.forEach { option ->
+        FilterChip(
+          selected = option == selected,
+          onClick = { onSelect(option) },
+          label = { Text(optionLabel(option)) },
+          modifier = Modifier.heightIn(min = 48.dp),
+        )
+      }
+    }
+  }
 }
 
 @Composable
