@@ -107,14 +107,23 @@ class ReminderSchedulerTest {
   }
 
   @Test
-  fun goalReached_cancelsAlarm() = runTest {
+  fun goalReached_armsTomorrowsFirstReminder() = runTest {
     settings.setDailyGoalMl(1000)
     scheduler.reschedule()
 
     recordIntake(1000, IntakeSource.APP)
 
-    assertTrue(alarms.scheduledAlarms.isEmpty())
-    assertNull(scheduler.nextReminderAt.value)
+    assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+    assertEquals(at("2026-11-29T07:30"), scheduler.nextReminderAt.value)
+  }
+
+  @Test
+  fun lastSlotPassed_armsTomorrowsFirstReminder() = runTest {
+    now = at("2026-11-28T22:45") // 30-min floor lands past 23:00 sleep
+
+    scheduler.reschedule()
+
+    assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
   }
 
   @Test
@@ -164,16 +173,17 @@ class ReminderSchedulerTest {
 
   @Test
   fun morningReminder_firesBeforeAnyIntake() = runTest {
-    now = at("2026-11-28T23:30")
-    scheduler.reschedule()
+    // Goal Reached in the evening; no app open afterwards. The chain alone reaches tomorrow.
+    settings.setDailyGoalMl(1000)
+    recordIntake(1000, IntakeSource.APP)
     assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
 
     now = at("2026-11-29T07:30")
     scheduler.onAlarm()
 
     assertEquals(1, notifications.allNotifications.size)
-    // New Hydration Day, no Intake: 930 min to sleep / 10 sips → 93 min.
-    assertEquals(at("2026-11-29T09:03").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+    // New Hydration Day, no Intake: 930 min / 4 Quick Amounts → clamped to 120 min.
+    assertEquals(at("2026-11-29T09:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
   }
 
   @Test
@@ -194,7 +204,7 @@ class ReminderSchedulerTest {
     scheduler.onAlarm()
 
     assertTrue(notifications.allNotifications.isEmpty())
-    assertTrue(alarms.scheduledAlarms.isEmpty())
+    assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
   }
 
   private fun at(local: String): Instant = LocalDateTime.parse(local).atZone(dubai).toInstant()

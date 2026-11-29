@@ -42,10 +42,14 @@ constructor(
   /** The instant handed to AlarmManager, or null when no Reminder is pending. */
   val nextReminderAt: StateFlow<Instant?> = next.asStateFlow()
 
-  /** Recomputes the next Reminder from today's Day Record and Progress; null cancels the alarm. */
+  /**
+   * Recomputes the next Reminder from today's Day Record and Progress. Nothing left today (Goal
+   * Reached, or past the last slot) arms tomorrow's first Reminder; only Reminders off cancels.
+   */
   suspend fun reschedule() {
     val s = settings.current()
-    val at = if (s.remindersEnabled) plan(s) else null
+    val at =
+      if (s.remindersEnabled) plan(s) ?: ReminderPlanner.firstReminderOfNextDay(clock.instant(), clock.zone, s) else null
     if (at == null) {
       alarmManager.cancel(alarmIntent())
     } else {

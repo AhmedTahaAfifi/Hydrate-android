@@ -23,9 +23,7 @@ object ReminderPlanner {
   fun nextReminderAt(now: Instant, zone: ZoneId, progressMl: Int, goalMl: Int, settings: Settings): Instant? {
     val day = HydrationDayResolver.resolve(now, zone, settings.wakeTime)
     val sleepAt = sleepAt(day, zone, settings)
-    if (now >= sleepAt) {
-      return day.plusDays(1).atTime(settings.wakeTime).atZone(zone).toInstant() + FIRST_AFTER_WAKE
-    }
+    if (now >= sleepAt) return firstReminderOfNextDay(now, zone, settings)
     if (progressMl >= goalMl) return null
 
     if (settings.reminderMode == ReminderMode.INTERVAL) {
@@ -41,6 +39,11 @@ object ReminderPlanner {
     val gap = Duration.between(now, sleepAt).dividedBy(sips.toLong()).coerceIn(MIN_GAP, MAX_GAP)
     return (now + gap).takeIf { it < sleepAt }
   }
+
+  /** Next Hydration Day's wake time + 30 min; the scheduler's fallback so the daily chain never breaks. */
+  fun firstReminderOfNextDay(now: Instant, zone: ZoneId, settings: Settings): Instant =
+    HydrationDayResolver.resolve(now, zone, settings.wakeTime).plusDays(1).atTime(settings.wakeTime).atZone(zone).toInstant() +
+      FIRST_AFTER_WAKE
 
   /** True between today's wake time (inclusive) and sleep time (exclusive). */
   fun isInsideAwakeWindow(now: Instant, zone: ZoneId, settings: Settings): Boolean =
