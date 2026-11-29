@@ -105,7 +105,7 @@ val LocalGlassColors = staticCompositionLocalOf { LightGlassColors }
 @Composable
 fun HydrateTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
-  // Opt-in setting (DESIGN.md §4.8); wired to DataStore in the Settings slice.
+  // Opt-in setting (DESIGN.md §4.8), read from DataStore by MainActivity; ignored below API 31.
   dynamicColor: Boolean = false,
   content: @Composable () -> Unit,
 ) {
