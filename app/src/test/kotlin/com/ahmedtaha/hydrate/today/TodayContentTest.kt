@@ -8,6 +8,7 @@ import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.intake.DayIntakes
 import com.ahmedtaha.hydrate.intake.IntakeEntity
 import com.ahmedtaha.hydrate.intake.IntakeSource
+import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -47,5 +48,34 @@ class TodayContentTest {
     rule.onNodeWithText("+250").performClick()
 
     assertEquals(250, addedAmount)
+  }
+
+  @Test
+  fun nextReminder_shownWhilePending() {
+    setToday(progressMl = 500, nextReminderAt = Instant.parse("2026-11-28T10:30:00Z"))
+
+    rule.onNodeWithText("Next reminder ~", substring = true).assertIsDisplayed()
+  }
+
+  @Test
+  fun nextReminder_hiddenOnGoalReached() {
+    setToday(progressMl = 2500, nextReminderAt = Instant.parse("2026-11-29T03:30:00Z"))
+
+    rule.onNodeWithText("Next reminder ~", substring = true).assertDoesNotExist()
+  }
+
+  private fun setToday(progressMl: Int, nextReminderAt: Instant?) {
+    val day = LocalDate.of(2026, 11, 28)
+    val intake = IntakeEntity(id = 1L, amountMl = progressMl, recordedAt = 1_795_850_000_000L, hydrationDay = day.toEpochDay(), source = IntakeSource.APP)
+    rule.setContent {
+      HydrateTheme {
+        TodayContent(
+          state = TodayUiState(DayIntakes(day, 2500, listOf(intake)), listOf(250, 500, 750), nextReminderAt),
+          celebration = 0,
+          onAdd = {},
+          onDelete = {},
+        )
+      }
+    }
   }
 }

@@ -3,6 +3,7 @@ package com.ahmedtaha.hydrate.intake
 import androidx.room.withTransaction
 import com.ahmedtaha.hydrate.core.db.HydrateDatabase
 import com.ahmedtaha.hydrate.goal.DayRecordDao
+import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import java.time.Clock
 import javax.inject.Inject
 
@@ -15,9 +16,10 @@ constructor(
   private val repo: IntakeRepository,
   private val intakeDao: IntakeDao,
   private val dayRecordDao: DayRecordDao,
+  private val scheduler: ReminderScheduler,
   private val clock: Clock,
 ) {
-  /** Records an Intake (DESIGN.md §2.1 steps 1–4); rescheduling (step 5) arrives with Reminders. */
+  /** Records an Intake (DESIGN.md §2.1); the reschedule cancels the alarm on Goal Reached. */
   suspend operator fun invoke(amountMl: Int, source: IntakeSource): RecordResult {
     require(amountMl in VALID_AMOUNT_ML) { "amount out of range: $amountMl" }
     val day = repo.currentDay()
@@ -39,7 +41,7 @@ constructor(
           )
         RecordResult(id, before < goalMl && before + amountMl >= goalMl)
       }
-    // Slice 4 (Reminders): reschedule or cancel on Goal Reached here.
+    scheduler.reschedule()
     return result
   }
 

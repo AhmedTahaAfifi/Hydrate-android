@@ -18,4 +18,8 @@
     <string name="intake_removed">Removed %1$s ml</string>
     <string name="undo">Undo</string>
     <string name="delete">Delete</string>
+    <string name="channel_reminders">Reminders</string>
+    <string name="reminder_title">Time for some water</string>
+    <string name="reminder_text">%1$s ml to go 💧</string>
+    <string name="next_reminder">Next reminder ~%1$s</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.ahmedtaha.hydrate.core.db.HydrateDatabase
 import com.ahmedtaha.hydrate.goal.DayRecordDao
+import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import java.time.Clock
 import java.time.Instant
@@ -69,7 +70,8 @@ class RecordIntakeTest {
     dataStore = PreferenceDataStoreFactory.create(scope = dataStoreScope) { tmp.newFile("settings.preferences_pb") }
     val settings = SettingsRepository(dataStore)
     repo = IntakeRepository(intakeDao, dayRecordDao, settings, clock)
-    recordIntake = RecordIntake(db, repo, intakeDao, dayRecordDao, clock)
+    val scheduler = ReminderScheduler(ApplicationProvider.getApplicationContext(), repo, intakeDao, dayRecordDao, settings, clock)
+    recordIntake = RecordIntake(db, repo, intakeDao, dayRecordDao, scheduler, clock)
   }
 
   @After
