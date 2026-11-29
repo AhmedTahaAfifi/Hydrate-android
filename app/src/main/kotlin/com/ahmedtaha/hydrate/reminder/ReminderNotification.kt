@@ -80,7 +80,7 @@ fun postReminder(context: Context, remainingMl: Int, firstQuickAmountMl: Int, no
       .addAction(0, context.getString(R.string.reminder_action_record, formatNumber(firstQuickAmountMl)), recordIntent)
       .addAction(0, context.getString(R.string.reminder_action_snooze), snoozeIntent)
       .build()
-  notify(context, REMINDER_NOTIFICATION_ID, notification)
+  notifyIfAllowed(context, REMINDER_NOTIFICATION_ID, notification)
 }
 
 /** Replaces the Reminder with a silent, auto-canceling confirmation after a notification Intake. */
@@ -93,7 +93,7 @@ fun postAddedConfirmation(context: Context, amountMl: Int) {
       .setTimeoutAfter(ADDED_TIMEOUT_MS)
       .setAutoCancel(true)
       .build()
-  notify(context, REMINDER_NOTIFICATION_ID, notification)
+  notifyIfAllowed(context, REMINDER_NOTIFICATION_ID, notification)
 }
 
 /** Posts a quiet confirmation when today's Progress first meets the Daily Goal. */
@@ -106,12 +106,17 @@ fun postGoalReached(context: Context) {
       .setContentIntent(openAppIntent(context))
       .setAutoCancel(true)
       .build()
-  notify(context, GOAL_REACHED_NOTIFICATION_ID, notification)
+  notifyIfAllowed(context, GOAL_REACHED_NOTIFICATION_ID, notification)
 }
 
 /** Cancels any active Reminder notification. */
 fun cancelReminderNotification(context: Context) {
   NotificationManagerCompat.from(context).cancel(REMINDER_NOTIFICATION_ID)
+}
+
+/** Cancels any active Goal reached notification. */
+fun cancelGoalReachedNotification(context: Context) {
+  NotificationManagerCompat.from(context).cancel(GOAL_REACHED_NOTIFICATION_ID)
 }
 
 private fun openAppIntent(context: Context): PendingIntent =
@@ -122,7 +127,7 @@ private fun openAppIntent(context: Context): PendingIntent =
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
   )
 
-private fun notify(context: Context, id: Int, notification: Notification) {
+private fun notifyIfAllowed(context: Context, id: Int, notification: Notification) {
   if (
     Build.VERSION.SDK_INT >= 33 &&
       ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=

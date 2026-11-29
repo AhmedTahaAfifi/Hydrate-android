@@ -65,7 +65,7 @@ flowchart LR
 1. Resolve the Hydration Day for `now` (§2.3).
 2. `ensureDayRecord` for that day (see **Goal source** below).
 3. Insert the Intake.
-4. If Progress ≥ goal and it wasn't before → Goal Reached: cancel the pending alarm, post the "Goal reached" notification.
+4. If Progress ≥ goal and it wasn't before → Goal Reached: reschedule (arms the next Hydration Day's first Reminder), post the "Goal reached" notification.
 5. Otherwise → ReminderPlanner reschedules the next Reminder.
 6. Widget + UI update reactively from Room `Flow`s; the widget gets an explicit `updateAll`.
 
@@ -136,7 +136,7 @@ com.ahmedtaha.hydrate
 ├── intake/                  IntakeRepository, RecordIntake, DAO, entity
 ├── goal/                    GoalSuggester, DayRecord DAO
 ├── reminder/                ReminderPlanner (pure), ReminderScheduler (AlarmManager),
-│                            AlarmReceiver, BootReceiver, NotificationActionReceiver
+│                            AlarmReceiver, RescheduleReceiver (boot, time, time zone), NotificationActionReceiver
 ├── today/                   TodayScreen, TodayViewModel
 ├── history/                 HistoryScreen, HistoryViewModel, StreakCalculator, charts
 ├── settings/                SettingsScreen, SettingsViewModel

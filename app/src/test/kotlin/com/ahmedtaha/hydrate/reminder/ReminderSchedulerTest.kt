@@ -216,7 +216,6 @@ class ReminderSchedulerTest {
     assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
 
     now = at("2026-11-29T07:30")
-    context.getSystemService(NotificationManager::class.java).cancelAll() // dismiss previous day's Goal reached notification before testing onAlarm()
     scheduler.onAlarm()
 
     assertEquals(1, notifications.allNotifications.size)
@@ -238,7 +237,7 @@ class ReminderSchedulerTest {
   fun onAlarm_goalReached_postsNothing() = runTest {
     settings.setDailyGoalMl(1000)
     recordIntake(1000, IntakeSource.APP)
-    context.getSystemService(NotificationManager::class.java).cancelAll() // dismiss setup's Goal reached notification before testing onAlarm()
+    context.getSystemService(NotificationManager::class.java).cancel(2) // dismiss setup's Goal reached notification (id 2) before testing onAlarm()
 
     scheduler.onAlarm()
 
@@ -267,6 +266,18 @@ class ReminderSchedulerTest {
     assertEquals("reminders", reminder.channelId)
     assertEquals("goal_reached", goalReached.channelId)
     assertEquals("Goal reached", goalReached.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+  }
+
+  @Test
+  fun undoGoalCrossingIntake_cancelsGoalReachedNotification() = runTest {
+    settings.setDailyGoalMl(1000)
+    val crossing = recordIntake(1000, IntakeSource.APP)
+    assertEquals(1, notifications.allNotifications.count { it.channelId == "goal_reached" })
+
+    repo.delete(crossing.intakeId)
+    scheduler.reschedule()
+
+    assertTrue(notifications.allNotifications.none { it.channelId == "goal_reached" })
   }
 
   private fun at(local: String): Instant = LocalDateTime.parse(local).atZone(dubai).toInstant()

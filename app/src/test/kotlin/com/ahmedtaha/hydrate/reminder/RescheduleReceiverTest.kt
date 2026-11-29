@@ -136,7 +136,16 @@ class RescheduleReceiverTest {
   @Test
   fun unrelatedAction_isIgnored() {
     deliver(Intent.ACTION_BATTERY_LOW)
-    runBlocking { delay(100) }
+    runBlocking {
+      val appeared =
+        withTimeoutOrNull(1_000) {
+          while (alarms.scheduledAlarms.isEmpty() && scheduler.nextReminderAt.value == null) {
+            delay(10)
+          }
+          true
+        }
+      assertNull(appeared)
+    }
 
     assertTrue(alarms.scheduledAlarms.isEmpty())
     assertNull(scheduler.nextReminderAt.value)

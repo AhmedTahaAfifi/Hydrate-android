@@ -101,6 +101,7 @@ constructor(
 
   private suspend fun plan(s: Settings): Instant? {
     val (goal, progress) = today()
+    if (!isGoalReached(progress, goal)) cancelGoalReachedNotification(context)
     return ReminderPlanner.nextReminderAt(clock.instant(), clock.zone, progress, goal, s)
   }
 

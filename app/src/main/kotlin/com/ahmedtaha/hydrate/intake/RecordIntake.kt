@@ -20,7 +20,7 @@ constructor(
   private val scheduler: ReminderScheduler,
   private val clock: Clock,
 ) {
-  /** Records an Intake (DESIGN.md §2.1); the reschedule cancels the alarm on Goal Reached. */
+  /** Records an Intake (DESIGN.md §2.1); on Goal Reached the reschedule arms tomorrow's first Reminder and posts the Goal reached notification. */
   suspend operator fun invoke(amountMl: Int, source: IntakeSource): RecordResult {
     require(amountMl in VALID_AMOUNT_ML) { "amount out of range: $amountMl" }
     val day = repo.currentDay()
