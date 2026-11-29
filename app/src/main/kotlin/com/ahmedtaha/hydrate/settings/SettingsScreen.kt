@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -341,12 +342,13 @@ private fun RemindersSection(
 private fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) -> Unit) {
   var picking by rememberSaveable { mutableStateOf(false) }
   val context = LocalContext.current
+  val locale = LocalConfiguration.current.locales[0]
   // Row and picker both follow the device 12/24-hour setting, not just the locale default.
-  fun timeFormatter(): DateTimeFormatter {
-    val locale = context.resources.configuration.locales[0]
-    val skeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
-    return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
-  }
+  val is24Hour = DateFormat.is24HourFormat(context)
+  val timeFormatter =
+    remember(locale, is24Hour) {
+      DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm"), locale)
+    }
   Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = label) { picking = true },
     horizontalArrangement = Arrangement.SpaceBetween,
@@ -354,7 +356,7 @@ private fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) ->
   ) {
     Text(label, style = MaterialTheme.typography.bodyLarge)
     Text(
-      time.format(timeFormatter()),
+      time.format(timeFormatter),
       style = MaterialTheme.typography.bodyLarge,
       fontWeight = FontWeight.Bold,
       color = MaterialTheme.colorScheme.primary,
@@ -362,7 +364,7 @@ private fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) ->
   }
   if (picking) {
     val pickerState =
-      rememberTimePickerState(time.hour, time.minute, is24Hour = DateFormat.is24HourFormat(context))
+      rememberTimePickerState(time.hour, time.minute, is24Hour = is24Hour)
     AlertDialog(
       onDismissRequest = { picking = false },
       confirmButton = {
