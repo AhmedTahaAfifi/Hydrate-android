@@ -20,7 +20,19 @@
     <string name="delete">Delete</string>
     <string name="channel_reminders">Reminders</string>
     <string name="reminder_title">Time for some water</string>
-    <string name="reminder_text">%1$s ml to go 💧</string>
+    <string-array name="reminder_lines">
+        <item>%1$s ml to go 💧</item>
+        <item>Time for a glass of water — %1$s ml to go 💧</item>
+        <item>Fresh water break — %1$s ml left 💧</item>
+        <item>Pause for some water — %1$s ml left 💧</item>
+        <item>Take a moment for water — %1$s ml remaining 💧</item>
+        <item>Hydration check: %1$s ml remaining 💧</item>
+        <item>Stay refreshed — %1$s ml left for your Daily Goal 💧</item>
+        <item>Keep it flowing — %1$s ml to go 💧</item>
+    </string-array>
+    <string name="reminder_action_record">+%1$s ml</string>
+    <string name="reminder_action_snooze">Snooze 15 min</string>
+    <string name="reminder_added">Added %1$s ml ✓</string>
     <string name="next_reminder">Next reminder ~%1$s</string>
     <string name="settings_daily_goal_title">Daily Goal</string>
     <string name="settings_daily_goal_label">Goal (ml)</string>

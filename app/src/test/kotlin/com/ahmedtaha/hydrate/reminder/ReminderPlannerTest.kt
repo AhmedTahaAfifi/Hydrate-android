@@ -106,6 +106,17 @@ class ReminderPlannerTest {
 
   private fun interval(minutes: Int) = paced.copy(reminderMode = ReminderMode.INTERVAL, intervalMinutes = minutes)
 
+  @Test
+  fun snooze_isFifteenMinutesLater() {
+    assertEquals(at("2026-11-28T12:15"), ReminderPlanner.snoozeUntil(at("2026-11-28T12:00"), zone, paced))
+  }
+
+  @Test
+  fun snooze_pastSleep_isNextMorningsFirstReminder() {
+    // 22:50 + 15 min = 23:05, after the 23:00 sleep time.
+    assertEquals(at("2026-11-29T07:30"), ReminderPlanner.snoozeUntil(at("2026-11-28T22:50"), zone, paced))
+  }
+
   private fun plan(now: String, progress: Int, goal: Int, settings: Settings = paced): Instant? =
     ReminderPlanner.nextReminderAt(at(now), zone, progress, goal, settings)
 

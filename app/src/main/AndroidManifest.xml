@@ -23,6 +23,9 @@
         <receiver
             android:name=".reminder.AlarmReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".reminder.NotificationActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
