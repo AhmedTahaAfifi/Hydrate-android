@@ -97,4 +97,10 @@
     <string name="history_heatmap_cell_record">%1$s: %2$s of %3$s ml (%4$s%%)</string>
     <string name="history_heatmap_cell_none">%1$s: no record</string>
     <string name="history_day_detail_empty">No Intakes this day</string>
+    <string name="widget_small_label">Hydrate (2×2)</string>
+    <string name="widget_wide_label">Hydrate (4×2)</string>
+    <string name="widget_small_description">Today\'s water Progress and a quick-add button</string>
+    <string name="widget_wide_description">Today\'s water Progress and three Quick Amount buttons</string>
+    <string name="widget_progress_a11y">%1$s of %2$s millilitres, open Today</string>
+    <string name="widget_add_a11y">Add %1$s ml</string>
 </resources>

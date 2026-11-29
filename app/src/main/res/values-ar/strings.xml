@@ -100,4 +100,10 @@
     <string name="history_heatmap_cell_record">%1$s: %2$s من %3$s مل (%4$s%%)</string>
     <string name="history_heatmap_cell_none">%1$s: لا يوجد سجل</string>
     <string name="history_day_detail_empty">لا توجد مشروبات في هذا اليوم</string>
+    <string name="widget_small_label">Hydrate · مصغّر (2×2)</string>
+    <string name="widget_wide_label">Hydrate · عريض (4×2)</string>
+    <string name="widget_small_description">تقدّم الماء اليوم وزر إضافة سريعة</string>
+    <string name="widget_wide_description">تقدّم الماء اليوم وثلاثة أزرار للكميات السريعة</string>
+    <string name="widget_progress_a11y">%1$s من %2$s مليلتر، فتح اليوم</string>
+    <string name="widget_add_a11y">إضافة %1$s مل</string>
 </resources>

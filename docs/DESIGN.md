@@ -67,7 +67,7 @@ flowchart LR
 3. Insert the Intake.
 4. If Progress ≥ goal and it wasn't before → Goal Reached: reschedule (arms the next Hydration Day's first Reminder), post the "Goal reached" notification.
 5. Otherwise → ReminderPlanner reschedules the next Reminder.
-6. Widget + UI update reactively from Room `Flow`s; the widget gets an explicit `updateAll`.
+6. UI updates reactively from Room `Flow`s; `WidgetRefresher` collects Room's invalidation tracker and Quick Amounts to call `updateAll` on both widgets.
 
 **Reminder fires**: AlarmReceiver → check still inside Awake Window and not Goal Reached → post notification with actions **+{default Quick Amount}** and **Snooze 15 min** → schedule next.
 
