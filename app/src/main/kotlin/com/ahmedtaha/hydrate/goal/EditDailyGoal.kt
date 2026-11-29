@@ -7,6 +7,8 @@ import com.ahmedtaha.hydrate.intake.IntakeRepository
 import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import javax.inject.Inject
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class EditGoalResult(val goalReached: Boolean)
 
@@ -27,23 +29,30 @@ constructor(
    */
   suspend operator fun invoke(goalMl: Int): EditGoalResult {
     require(goalMl in VALID_GOAL_ML) { "goal out of range: $goalMl" }
-    val today = repo.currentDay()
-    val dayEpoch = today.toEpochDay()
-    val goalReached =
-      db.withTransaction {
-        repo.ensureDayRecord(today)
-        val old = checkNotNull(dayRecordDao.get(dayEpoch)) { "missing DayRecord for $today" }.goalMl
-        val progress = intakeDao.progress(dayEpoch)
-        dayRecordDao.updateGoal(dayEpoch, goalMl)
-        old > progress && goalMl <= progress
-      }
-    settings.setDailyGoalMl(goalMl)
-    scheduler.reschedule()
-    if (goalReached) goalReachedSignal.fire()
-    return EditGoalResult(goalReached)
+    // One edit at a time: the Room write and the DataStore write can't share a transaction, so
+    // overlapping edits could otherwise leave the Day Record and the setting on different values.
+    return LOCK.withLock {
+      val today = repo.currentDay()
+      val dayEpoch = today.toEpochDay()
+      val goalReached =
+        db.withTransaction {
+          repo.ensureDayRecord(today)
+          val old = checkNotNull(dayRecordDao.get(dayEpoch)) { "missing DayRecord for $today" }.goalMl
+          val progress = intakeDao.progress(dayEpoch)
+          dayRecordDao.updateGoal(dayEpoch, goalMl)
+          old > progress && goalMl <= progress
+        }
+      settings.setDailyGoalMl(goalMl)
+      scheduler.reschedule()
+      if (goalReached) goalReachedSignal.fire(today)
+      EditGoalResult(goalReached)
+    }
   }
 
   companion object {
     val VALID_GOAL_ML = 500..10000
+
+    // ponytail: process-wide lock; fine for one rare user action.
+    private val LOCK = Mutex()
   }
 }

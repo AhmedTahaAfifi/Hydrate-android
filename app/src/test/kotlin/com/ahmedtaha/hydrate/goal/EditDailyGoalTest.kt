@@ -19,6 +19,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -192,6 +193,22 @@ class EditDailyGoalTest {
     recordIntake(2000, IntakeSource.APP)
     editDailyGoal(2000)
     editDailyGoal(2500)
+
+    assertEquals(null, firstTodayEvent())
+  }
+
+  @Test
+  fun today_skipsCelebration_whenWakeTimeChangeMovesTodayToAnotherDay() = runTest {
+    now = instant("2026-11-28T08:00")
+    settings.setDailyGoalMl(2500)
+    recordIntake(2000, IntakeSource.APP)
+    editDailyGoal(2000) // signal for 28 Nov
+
+    // 27 Nov already reached its goal; a 09:00 wake time makes 08:00 belong to 27 Nov.
+    val nov27 = LocalDate.of(2026, 11, 27).toEpochDay()
+    dayRecordDao.insertIfAbsent(DayRecordEntity(nov27, 1000))
+    intakeDao.insert(IntakeEntity(amountMl = 1000, recordedAt = 0L, hydrationDay = nov27, source = IntakeSource.APP))
+    settings.setWakeTime(LocalTime.of(9, 0))
 
     assertEquals(null, firstTodayEvent())
   }

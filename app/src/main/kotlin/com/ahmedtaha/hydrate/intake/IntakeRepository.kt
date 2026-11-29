@@ -7,9 +7,14 @@ import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 
 /** One Hydration Day as the UI sees it; Progress is derived, never stored (DESIGN.md §2.5). */
 data class DayIntakes(val day: LocalDate, val goalMl: Int, val intakes: List<IntakeEntity>) {
@@ -27,6 +32,23 @@ constructor(
 ) {
   suspend fun currentDay(): LocalDate =
     HydrationDayResolver.resolve(clock.instant(), clock.zone, settings.current().wakeTime)
+
+  /**
+   * The current Hydration Day, re-resolved when wake time changes and once a minute so screens
+   * roll over at wake time.
+   */
+  fun currentDayFlow(): Flow<LocalDate> =
+    merge<Any>(
+        flow {
+          while (true) {
+            emit(Unit)
+            delay(60_000)
+          }
+        },
+        settings.settings.map { it.wakeTime }.distinctUntilChanged(),
+      )
+      .map { currentDay() }
+      .distinctUntilChanged()
 
   /** Goal source rule (DESIGN.md §2.1): first caller snapshots today's goal; later calls no-op. */
   suspend fun ensureDayRecord(day: LocalDate) {

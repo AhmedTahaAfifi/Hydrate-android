@@ -15,16 +15,13 @@ import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
@@ -54,14 +51,7 @@ constructor(
   private val goalReachedSignal: GoalReachedSignal,
 ) : ViewModel() {
 
-  // ponytail: re-checks the Hydration Day once a minute so the screen rolls over at wake time.
-  private val day = flow {
-      while (true) {
-        emit(repo.currentDay())
-        delay(60_000)
-      }
-    }
-    .distinctUntilChanged()
+  private val day = repo.currentDayFlow()
 
   /** Null while loading. */
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,13 +66,14 @@ constructor(
 
   /**
    * A goal edit in Settings that reaches the goal waits in [GoalReachedSignal] until Today collects,
-   * then celebrates only if today is still Goal Reached (the user may have raised the goal again).
+   * then celebrates only if that day is still today and still Goal Reached (the user may have raised
+   * the goal again, or a wake-time change may have moved today).
    */
   val events: Flow<TodayEvent> =
     merge(
       _events.receiveAsFlow(),
       goalReachedSignal.events
-        .filter { repo.observe(repo.currentDay()).first().let { it.progressMl >= it.goalMl } }
+        .filter { day -> day == repo.currentDay() && repo.observe(day).first().let { it.progressMl >= it.goalMl } }
         .map { TodayEvent.GoalReached },
     )
 

@@ -10,13 +10,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalTime
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -35,13 +32,7 @@ constructor(
   private val editDailyGoal: EditDailyGoal,
 ) : ViewModel() {
 
-  private val day = flow {
-      while (true) {
-        emit(repo.currentDay())
-        delay(60_000)
-      }
-    }
-    .distinctUntilChanged()
+  private val day = repo.currentDayFlow()
 
   /** Null while loading. */
   @OptIn(ExperimentalCoroutinesApi::class)

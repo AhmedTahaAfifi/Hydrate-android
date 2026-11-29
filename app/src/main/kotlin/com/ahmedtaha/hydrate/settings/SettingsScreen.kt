@@ -60,7 +60,6 @@ import com.ahmedtaha.hydrate.intake.RecordIntake
 import java.text.NumberFormat
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 private val VALID_WEIGHT_KG = 20..300
 
@@ -341,6 +340,13 @@ private fun RemindersSection(
 @Composable
 private fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) -> Unit) {
   var picking by rememberSaveable { mutableStateOf(false) }
+  val context = LocalContext.current
+  // Row and picker both follow the device 12/24-hour setting, not just the locale default.
+  fun timeFormatter(): DateTimeFormatter {
+    val locale = context.resources.configuration.locales[0]
+    val skeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+    return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+  }
   Row(
     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = label) { picking = true },
     horizontalArrangement = Arrangement.SpaceBetween,
@@ -348,7 +354,7 @@ private fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) ->
   ) {
     Text(label, style = MaterialTheme.typography.bodyLarge)
     Text(
-      time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)),
+      time.format(timeFormatter()),
       style = MaterialTheme.typography.bodyLarge,
       fontWeight = FontWeight.Bold,
       color = MaterialTheme.colorScheme.primary,
@@ -356,7 +362,7 @@ private fun TimeRow(label: String, time: LocalTime, onTimeChange: (LocalTime) ->
   }
   if (picking) {
     val pickerState =
-      rememberTimePickerState(time.hour, time.minute, is24Hour = DateFormat.is24HourFormat(LocalContext.current))
+      rememberTimePickerState(time.hour, time.minute, is24Hour = DateFormat.is24HourFormat(context))
     AlertDialog(
       onDismissRequest = { picking = false },
       confirmButton = {
