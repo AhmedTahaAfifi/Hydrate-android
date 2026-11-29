@@ -2,6 +2,7 @@ package com.ahmedtaha.hydrate.intake
 
 import com.ahmedtaha.hydrate.goal.DayRecordDao
 import com.ahmedtaha.hydrate.goal.DayRecordEntity
+import com.ahmedtaha.hydrate.goal.DayRecordProgress
 import com.ahmedtaha.hydrate.goal.isGoalReached
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import java.time.Clock
@@ -75,4 +76,8 @@ constructor(
       intakes ->
       DayIntakes(day, record.goalMl, intakes)
     }
+
+  /** Streams every Day Record with derived Progress up through [to], ordered by Hydration Day. */
+  fun observeDayProgress(to: LocalDate): Flow<List<DayRecordProgress>> =
+    dayRecordDao.observeDayProgress(Long.MIN_VALUE, to.toEpochDay())
 }

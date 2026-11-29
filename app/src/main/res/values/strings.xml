@@ -80,4 +80,15 @@
     <string name="reminders_off_title">Reminders off</string>
     <string name="reminders_off_body">Turn on Reminders in Settings and allow notifications so they can reach you.</string>
     <string name="reminders_off_dismiss">Dismiss</string>
+    <string name="history_streak_label">Streak</string>
+    <plurals name="history_streak_days">
+        <item quantity="one">%1$s day</item>
+        <item quantity="other">%1$s days</item>
+    </plurals>
+    <string name="history_seven_day_avg_label">7-day average</string>
+    <string name="history_best_day_label">Best day</string>
+    <string name="history_percent">%1$s%%</string>
+    <string name="history_best_day_detail">%1$s · %2$s</string>
+    <string name="history_stat_none">—</string>
+    <string name="history_empty">Your history starts today — come back tomorrow to see your Streak.</string>
 </resources>
