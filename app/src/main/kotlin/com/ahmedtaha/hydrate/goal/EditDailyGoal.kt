@@ -44,7 +44,10 @@ constructor(
         }
       settings.setDailyGoalMl(goalMl)
       scheduler.reschedule()
-      if (goalReached) goalReachedSignal.fire(today)
+      if (goalReached) {
+        scheduler.onGoalReached()
+        goalReachedSignal.fire(today)
+      }
       EditGoalResult(goalReached)
     }
   }

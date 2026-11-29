@@ -43,6 +43,7 @@ constructor(
         RecordResult(id, !isGoalReached(before, goalMl) && isGoalReached(before + amountMl, goalMl))
       }
     scheduler.reschedule()
+    if (result.goalReached) scheduler.onGoalReached()
     return result
   }
 

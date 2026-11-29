@@ -102,6 +102,8 @@ dependencies {
   implementation(libs.hilt.android)
   ksp(libs.hilt.compiler)
   implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+  testImplementation(libs.hilt.android.testing)
+  kspTest(libs.hilt.compiler)
 
   // Persistence
   implementation(libs.androidx.room.runtime)

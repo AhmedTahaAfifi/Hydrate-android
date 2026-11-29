@@ -3,6 +3,7 @@ package com.ahmedtaha.hydrate.reminder
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Application
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import androidx.datastore.core.DataStore
@@ -215,6 +216,7 @@ class ReminderSchedulerTest {
     assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
 
     now = at("2026-11-29T07:30")
+    context.getSystemService(NotificationManager::class.java).cancelAll() // dismiss previous day's Goal reached notification before testing onAlarm()
     scheduler.onAlarm()
 
     assertEquals(1, notifications.allNotifications.size)
@@ -236,11 +238,35 @@ class ReminderSchedulerTest {
   fun onAlarm_goalReached_postsNothing() = runTest {
     settings.setDailyGoalMl(1000)
     recordIntake(1000, IntakeSource.APP)
+    context.getSystemService(NotificationManager::class.java).cancelAll() // dismiss setup's Goal reached notification before testing onAlarm()
 
     scheduler.onAlarm()
 
     assertTrue(notifications.allNotifications.isEmpty())
     assertEquals(at("2026-11-29T07:30").toEpochMilli(), alarms.scheduledAlarms.single().triggerAtMs)
+  }
+
+  @Test
+  fun goalReachedChannel_createdAtLowImportance() {
+    val nm = context.getSystemService(NotificationManager::class.java)
+    val channel = nm.getNotificationChannel("goal_reached")!!
+    assertEquals(NotificationManager.IMPORTANCE_LOW, channel.importance)
+    assertEquals("Goal reached", channel.name.toString())
+  }
+
+  @Test
+  fun goalReached_doesNotClobberReminderNotification() = runTest {
+    settings.setDailyGoalMl(1000)
+    scheduler.onAlarm() // id 1
+
+    recordIntake(1000, IntakeSource.APP) // id 2
+
+    assertEquals(2, notifications.allNotifications.size)
+    val reminder = notifications.getNotification(1)
+    val goalReached = notifications.getNotification(2)
+    assertEquals("reminders", reminder.channelId)
+    assertEquals("goal_reached", goalReached.channelId)
+    assertEquals("Goal reached", goalReached.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
   }
 
   private fun at(local: String): Instant = LocalDateTime.parse(local).atZone(dubai).toInstant()

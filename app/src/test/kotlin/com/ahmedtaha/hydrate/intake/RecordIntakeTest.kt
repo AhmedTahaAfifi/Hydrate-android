@@ -1,5 +1,9 @@
 package com.ahmedtaha.hydrate.intake
 
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -39,6 +43,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -167,6 +172,26 @@ class RecordIntakeTest {
 
     assertEquals(750, intakeDao.progress(LocalDate.of(2026, 11, 28).toEpochDay()))
     assertEquals(300, intakeDao.progress(LocalDate.of(2026, 11, 29).toEpochDay()))
+  }
+
+  @Test
+  fun invoke_goalCrossingIntake_postsOneNotificationOnGoalReachedChannel() = runTest {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    val notifications = shadowOf(app.getSystemService(NotificationManager::class.java))
+    dataStore.edit { it[intPreferencesKey("daily_goal_ml")] = 1000 }
+
+    recordIntake(500, IntakeSource.APP)
+    assertTrue(notifications.allNotifications.isEmpty())
+
+    recordIntake(500, IntakeSource.APP)
+    val posted = notifications.allNotifications.single()
+    assertEquals("goal_reached", posted.channelId)
+    assertEquals("Goal reached", posted.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+
+    // Subsequent intake after Goal Reached does not post another notification.
+    recordIntake(250, IntakeSource.APP)
+    assertEquals(1, notifications.allNotifications.size)
   }
 
   private fun instant(localDateTime: String): Instant =
