@@ -43,7 +43,13 @@ data class Settings(
   val quickAmountsMl: List<Int> = listOf(250, 500, 750),
   val unit: VolumeUnit = VolumeUnit.ML,
   val dynamicColor: Boolean = false,
-)
+  /** The user dismissed Today's "Reminders off" banner; it stays dismissed (issue #10). */
+  val remindersBannerDismissed: Boolean = false,
+) {
+  companion object {
+    val VALID_WEIGHT_KG = 20..300
+  }
+}
 
 @Singleton
 class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
@@ -65,6 +71,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             ?: d.quickAmountsMl,
         unit = enumOrDefault(p[UNIT], d.unit),
         dynamicColor = p[DYNAMIC_COLOR] ?: d.dynamicColor,
+        remindersBannerDismissed = p[REMINDERS_BANNER_DISMISSED] ?: d.remindersBannerDismissed,
       )
     }
 
@@ -94,6 +101,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
 
   suspend fun setDynamicColor(value: Boolean) = set(DYNAMIC_COLOR, value)
 
+  suspend fun setRemindersBannerDismissed(value: Boolean) = set(REMINDERS_BANNER_DISMISSED, value)
+
   private suspend fun <T> set(key: Preferences.Key<T>, value: T) {
     store.edit { it[key] = value }
   }
@@ -116,5 +125,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     val QUICK_AMOUNTS = stringPreferencesKey("quick_amounts_ml")
     val UNIT = stringPreferencesKey("unit")
     val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+    val REMINDERS_BANNER_DISMISSED = booleanPreferencesKey("reminders_banner_dismissed")
   }
 }

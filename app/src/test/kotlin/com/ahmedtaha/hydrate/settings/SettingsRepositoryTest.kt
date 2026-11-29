@@ -134,6 +134,12 @@ class SettingsRepositoryTest {
   }
 
   @Test
+  fun setRemindersBannerDismissed_readsBackFromCurrent() = runTest {
+    repo.setRemindersBannerDismissed(true)
+    assertEquals(true, repo.current().remindersBannerDismissed)
+  }
+
+  @Test
   fun setDynamicColor_readsBackFromCurrent() = runTest {
     repo.setDynamicColor(true)
     assertEquals(true, repo.current().dynamicColor)

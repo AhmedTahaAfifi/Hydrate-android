@@ -9,12 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
+import com.ahmedtaha.hydrate.navigation.AppGate
 import com.ahmedtaha.hydrate.navigation.HydrateNavigation
+import com.ahmedtaha.hydrate.onboarding.OnboardingScreen
 import com.ahmedtaha.hydrate.reminder.ReminderScheduler
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -29,9 +30,11 @@ class MainActivity : ComponentActivity() {
     lifecycleScope.launch { scheduler.followSettings() }
     enableEdgeToEdge()
     setContent {
-      // ponytail: first frame uses the static palette until DataStore loads; a flash only for dynamic-color users.
-      val dynamicColor by remember { settings.settings.map { it.dynamicColor } }.collectAsStateWithLifecycle(false)
-      HydrateTheme(dynamicColor = dynamicColor) { HydrateNavigation() }
+      // Null until DataStore loads; AppGate composes nothing until then, so no screen flashes.
+      val current by remember { settings.settings }.collectAsStateWithLifecycle(initialValue = null)
+      HydrateTheme(dynamicColor = current?.dynamicColor == true) {
+        AppGate(onboarded = current?.onboarded, onboarding = { OnboardingScreen() }, app = { HydrateNavigation() })
+      }
     }
   }
 }

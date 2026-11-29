@@ -18,13 +18,19 @@ import com.ahmedtaha.hydrate.settings.ReminderMode
 import com.ahmedtaha.hydrate.settings.SettingsRepository
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -77,12 +83,42 @@ class ReminderSchedulerTest {
     repo = IntakeRepository(db.intakeDao(), db.dayRecordDao(), settings, clock)
     scheduler = ReminderScheduler(context, repo, db.intakeDao(), db.dayRecordDao(), settings, clock)
     recordIntake = RecordIntake(db, repo, db.intakeDao(), db.dayRecordDao(), scheduler, clock)
+    runBlocking { settings.setOnboarded(true) } // reminders are armed only after onboarding
   }
 
   @After
   fun tearDown() {
     db.close()
     dataStoreScope.cancel()
+  }
+
+  @Test
+  fun reschedule_beforeOnboarding_armsNothing() = runTest {
+    settings.setOnboarded(false)
+
+    scheduler.reschedule()
+
+    assertTrue(alarms.scheduledAlarms.isEmpty())
+    assertEquals(null, scheduler.nextReminderAt.value)
+    assertEquals(null, db.dayRecordDao().get(LocalDate.of(2026, 11, 28).toEpochDay()))
+  }
+
+  @Test
+  fun followSettings_waitsForOnboarding() = runTest {
+    settings.setOnboarded(false)
+    val follower = backgroundScope.launch(Dispatchers.Default) { scheduler.followSettings() }
+    try {
+      // Before onboarding nothing is armed and no Day Record is snapshotted from defaults.
+      withContext(Dispatchers.Default) { delay(500) }
+      assertTrue(alarms.scheduledAlarms.isEmpty())
+      assertEquals(null, db.dayRecordDao().get(LocalDate.of(2026, 11, 28).toEpochDay()))
+
+      settings.setOnboarded(true)
+      withContext(Dispatchers.Default) { withTimeout(5_000) { while (scheduler.nextReminderAt.value == null) delay(20) } }
+      assertEquals(1, alarms.scheduledAlarms.size)
+    } finally {
+      follower.cancel()
+    }
   }
 
   @Test

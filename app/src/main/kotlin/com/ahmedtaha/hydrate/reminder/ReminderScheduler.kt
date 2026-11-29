@@ -48,8 +48,10 @@ constructor(
    */
   suspend fun reschedule() {
     val s = settings.current()
+    // Nothing is armed until onboarding finishes, so no Reminder interrupts it and no Day Record
+    // snapshots the default goal; every caller (settings, Intakes, goal edits, alarms) comes here.
     val at =
-      if (s.remindersEnabled) plan(s) ?: ReminderPlanner.firstReminderOfNextDay(clock.instant(), clock.zone, s) else null
+      if (s.onboarded && s.remindersEnabled) plan(s) ?: ReminderPlanner.firstReminderOfNextDay(clock.instant(), clock.zone, s) else null
     if (at == null) {
       alarmManager.cancel(alarmIntent())
     } else {

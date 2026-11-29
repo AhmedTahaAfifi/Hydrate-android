@@ -45,6 +45,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -69,7 +71,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
@@ -94,6 +98,8 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
   val snackbar = remember { SnackbarHostState() }
   val resources = LocalResources.current
   var celebration by remember { mutableIntStateOf(0) }
+
+  ReportNotificationsAllowed(viewModel::onNotificationsAllowedChange)
 
   LaunchedEffect(viewModel) {
     var snackbarJob: Job? = null
@@ -134,6 +140,7 @@ fun TodayScreen(modifier: Modifier = Modifier, viewModel: TodayViewModel = hiltV
         contentPadding = padding,
         onAdd = viewModel::add,
         onDelete = viewModel::remove,
+        onDismissRemindersBanner = viewModel::dismissRemindersBanner,
       )
     }
   }
@@ -148,6 +155,7 @@ internal fun TodayContent(
   onDelete: (Long) -> Unit,
   modifier: Modifier = Modifier,
   contentPadding: PaddingValues = PaddingValues(),
+  onDismissRemindersBanner: () -> Unit = {},
 ) {
   val today = state.today
   val haptic = LocalHapticFeedback.current
@@ -194,6 +202,7 @@ internal fun TodayContent(
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           item { TodayHeader(today) }
+          if (state.showRemindersOffBanner) item { RemindersOffBanner(onDismissRemindersBanner) }
           item { QuickAddRow(state.quickAmountsMl, onAdd = add, onCustom = { showCustom = true }) }
           intakeItems(today.intakes, onDelete)
         }
@@ -205,6 +214,7 @@ internal fun TodayContent(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         item { TodayHeader(today) }
+        if (state.showRemindersOffBanner) item { RemindersOffBanner(onDismissRemindersBanner) }
         item {
           Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             GlassSummary(state, pulse.value)
@@ -218,6 +228,33 @@ internal fun TodayContent(
 
   if (showCustom) {
     CustomAmountSheet(onDismiss = { showCustom = false }, onAdd = { ml -> showCustom = false; add(ml) })
+  }
+}
+
+/** Re-read on every resume: the user may have allowed or blocked notifications in system settings meanwhile. */
+@Composable
+private fun ReportNotificationsAllowed(onChange: (Boolean) -> Unit) {
+  val context = LocalContext.current
+  LifecycleResumeEffect(context) {
+    onChange(NotificationManagerCompat.from(context).areNotificationsEnabled())
+    onPauseOrDispose {}
+  }
+}
+
+@Composable
+private fun RemindersOffBanner(onDismiss: () -> Unit) {
+  Surface(
+    shape = MaterialTheme.shapes.medium,
+    color = MaterialTheme.colorScheme.secondaryContainer,
+    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+  ) {
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+        Text(stringResource(R.string.reminders_off_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.reminders_off_body), style = MaterialTheme.typography.bodyMedium)
+      }
+      TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.reminders_off_dismiss)) }
+    }
   }
 }
 
@@ -388,6 +425,12 @@ private fun CustomAmountSheet(onDismiss: () -> Unit, onAdd: (Int) -> Unit) {
   }
 }
 
+
+@Preview(showBackground = true)
+@Composable
+private fun RemindersOffBannerPreview() {
+  HydrateTheme { RemindersOffBanner(onDismiss = {}) }
+}
 
 @Preview(showBackground = true, heightDp = 844, widthDp = 390)
 @Composable
