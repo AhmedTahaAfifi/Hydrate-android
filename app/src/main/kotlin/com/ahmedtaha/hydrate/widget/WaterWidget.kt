@@ -1,10 +1,15 @@
 package com.ahmedtaha.hydrate.widget
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -51,7 +56,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -92,6 +99,26 @@ internal fun widgetState(
       )
     }
 
+/**
+ * Emits the app's language tags now and after every system language change. A live Glance session
+ * only recomposes on state changes, so without this its strings stay in the old language.
+ */
+internal fun localeChanges(context: Context): Flow<String> {
+  val app = context.applicationContext
+  return callbackFlow {
+    fun current() = app.resources.configuration.locales.toLanguageTags()
+    val receiver =
+      object : BroadcastReceiver() {
+        override fun onReceive(c: Context, intent: Intent) {
+          trySend(current())
+        }
+      }
+    trySend(current())
+    ContextCompat.registerReceiver(app, receiver, IntentFilter(Intent.ACTION_LOCALE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+    awaitClose { app.unregisterReceiver(receiver) }
+  }.distinctUntilChanged()
+}
+
 /** Loads the current Hydration Day's Progress and Day Record goal (never the Daily Goal setting). */
 internal suspend fun loadWaterWidgetState(
   repo: IntakeRepository,
@@ -125,8 +152,12 @@ abstract class BaseWaterWidget(private val showAllQuickAmounts: Boolean) : Glanc
     val initial = loadWaterWidgetState(repo, settings)
     provideContent {
       val state by remember(repo, settings) { widgetState(repo, settings) }.collectAsState(initial = initial)
-      GlanceTheme {
-        WaterWidgetContent(state = state, showAllQuickAmounts = showAllQuickAmounts)
+      val languages by remember { localeChanges(context) }.collectAsState(initial = null)
+      // Rebuilt per language so every string is looked up again after a system language change.
+      key(languages) {
+        GlanceTheme {
+          WaterWidgetContent(state = state, showAllQuickAmounts = showAllQuickAmounts)
+        }
       }
     }
   }
