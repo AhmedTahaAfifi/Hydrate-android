@@ -1,9 +1,16 @@
 package com.ahmedtaha.hydrate.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -13,8 +20,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.intake.RecordIntake
+import com.ahmedtaha.hydrate.testing.assertNoTextOverflow
+import com.ahmedtaha.hydrate.testing.assertTouchHeightIsAtLeast
+import com.ahmedtaha.hydrate.testing.assertTouchWidthIsAtLeast
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp")
@@ -287,6 +301,135 @@ class SettingsContentTest {
     rule.onNodeWithText("Save").assertIsEnabled().performClick()
 
     assertEquals(2650, savedGoal)
+  }
+
+  @Test
+  fun headings_exposeHeadingSemantics() {
+    setSettings()
+
+    rule.onNodeWithText("Settings").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    rule.onNodeWithText("Daily Goal").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    rule.onNodeWithText("Reminders").performScrollTo().assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+  }
+
+  @Test
+  fun rtl_placesFirstActivityChipToRightOfSecond() {
+    rule.setContent {
+      CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        HydrateTheme {
+          SettingsContent(
+            state = SettingsUiState(dailyGoalMl = 2500),
+            onGoalChange = {},
+            onWeightChange = {},
+            onActivityLevelChange = {},
+            onWakeTimeChange = {},
+            onSleepTimeChange = {},
+            onQuickAmountsChange = {},
+            onReminderModeChange = {},
+            onIntervalChange = {},
+            onRemindersEnabledChange = {},
+            onUnitChange = {},
+            onDynamicColorChange = {},
+          )
+        }
+      }
+    }
+
+    val low = rule.onNodeWithText("Low").performScrollTo().fetchSemanticsNode().boundsInRoot
+    val moderate = rule.onNodeWithText("Moderate").performScrollTo().fetchSemanticsNode().boundsInRoot
+    org.junit.Assert.assertTrue("Expected Low ($low) to sit right of Moderate ($moderate) in RTL", low.left >= moderate.right)
+  }
+
+  @Test
+  fun touchTargets_areAtLeast48dp() {
+    setSettings()
+
+    rule.onNodeWithText("Save").assertTouchHeightIsAtLeast(rule, 48.dp).assertTouchWidthIsAtLeast(rule, 48.dp)
+    rule.onNodeWithText("Wake time").performScrollTo().assertTouchHeightIsAtLeast(rule, 48.dp).assertTouchWidthIsAtLeast(rule, 48.dp)
+    rule.onNodeWithText("ml").performScrollTo().assertTouchHeightIsAtLeast(rule, 48.dp).assertTouchWidthIsAtLeast(rule, 48.dp)
+    rule.onNodeWithText("Reminders on").performScrollTo().assertTouchHeightIsAtLeast(rule, 48.dp).assertTouchWidthIsAtLeast(rule, 48.dp)
+  }
+
+  @Test
+  @Config(qualifiers = "w390dp-h844dp")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun fontScale200_lastSectionReachable_primaryAtEnd_andNoOverflow() {
+    rule.setContent {
+      val currentDensity = LocalDensity.current
+      CompositionLocalProvider(LocalDensity provides Density(currentDensity.density, fontScale = 2f)) {
+        HydrateTheme {
+          SettingsContent(
+            state = SettingsUiState(dailyGoalMl = 2500),
+            onGoalChange = {},
+            onWeightChange = {},
+            onActivityLevelChange = {},
+            onWakeTimeChange = {},
+            onSleepTimeChange = {},
+            onQuickAmountsChange = {},
+            onReminderModeChange = {},
+            onIntervalChange = {},
+            onRemindersEnabledChange = {},
+            onUnitChange = {},
+            onDynamicColorChange = {},
+          )
+        }
+      }
+    }
+
+    rule.onNodeWithText("Settings").assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("Daily Goal").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("Recalculate from profile").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithText("Recalculate from profile", useUnmergedTree = true).assertNoTextOverflow()
+    val saveBounds = rule.onNodeWithText("Save").performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    rule.onNodeWithText("Save", useUnmergedTree = true).assertNoTextOverflow()
+    // Card inner end in 390 dp phone = 390 - 24 (screen) - 16 (card) = 350 dp.
+    val saveRightDp = with(rule.density) { saveBounds.right.toDp() }
+    org.junit.Assert.assertTrue("Expected Save right ($saveRightDp) at end of wrapped row", saveRightDp >= 346.dp)
+
+    for (section in listOf("Body Profile", "Awake Window", "Quick Amounts", "Units", "Reminders", "Appearance")) {
+      rule.onNodeWithText(section).performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    }
+    rule.onNodeWithText("Dynamic color").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+  }
+
+  @Test
+  @Config(qualifiers = "ar-rEG-w390dp-h844dp")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun fontScale200_arabicRtl_lastSectionReachable_andNoOverflow() {
+    rule.setContent {
+      val currentDensity = LocalDensity.current
+      CompositionLocalProvider(
+        LocalDensity provides Density(currentDensity.density, fontScale = 2f),
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+      ) {
+        HydrateTheme {
+          SettingsContent(
+            state = SettingsUiState(dailyGoalMl = 2500),
+            onGoalChange = {},
+            onWeightChange = {},
+            onActivityLevelChange = {},
+            onWakeTimeChange = {},
+            onSleepTimeChange = {},
+            onQuickAmountsChange = {},
+            onReminderModeChange = {},
+            onIntervalChange = {},
+            onRemindersEnabledChange = {},
+            onUnitChange = {},
+            onDynamicColorChange = {},
+          )
+        }
+      }
+    }
+
+    rule.onNodeWithText("الإعدادات").assertIsDisplayed().assertNoTextOverflow()
+    rule.onNodeWithText("إعادة الحساب من الملف الجسدي").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithText("إعادة الحساب من الملف الجسدي", useUnmergedTree = true).assertNoTextOverflow()
+    rule.onNodeWithText("حفظ").performScrollTo().assertIsDisplayed()
+    rule.onNodeWithText("حفظ", useUnmergedTree = true).assertNoTextOverflow()
+    for (section in listOf("الهدف اليومي", "الملف الجسدي", "فترة الاستيقاظ", "الكميات السريعة", "الوحدات", "التذكيرات", "المظهر")) {
+      rule.onNodeWithText(section).performScrollTo().assertIsDisplayed().assertNoTextOverflow()
+    }
+    rule.onNodeWithText("الألوان الديناميكية").performScrollTo().assertIsDisplayed().assertNoTextOverflow()
   }
 
   private fun setSettings(

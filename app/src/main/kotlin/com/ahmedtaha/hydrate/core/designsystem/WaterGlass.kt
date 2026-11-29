@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** True when the user turned system animations off (DESIGN.md Motion spec #8). */
+/** True when the user turned system animations off (DESIGN.md §4.3). */
 @Composable
 fun rememberReducedMotion(): Boolean {
   val resolver = LocalContext.current.contentResolver

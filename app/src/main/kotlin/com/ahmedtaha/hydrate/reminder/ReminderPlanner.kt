@@ -9,7 +9,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** DESIGN.md §2.2. Pure: the caller loads today's Day Record goal and Progress and passes them in. */
+/** DESIGN.md §2.2. Pure: the caller loads the current Hydration Day's Day Record goal and Progress and passes them in. */
 object ReminderPlanner {
   private val MIN_GAP = Duration.ofMinutes(30)
   private val MAX_GAP = Duration.ofMinutes(120)
@@ -18,19 +18,19 @@ object ReminderPlanner {
 
   /**
    * Next Reminder after [now], or null when none is due before sleep time (Goal Reached, or the
-   * next one would land at/after sleep). Outside the Awake Window it plans the next day's first
-   * Reminder at wake + 30 min, whatever today's Progress. A sleep time at or before wake time means
+   * next one would land at/after sleep). Outside the Awake Window it plans the next Hydration Day's first
+   * Reminder at wake + 30 min, whatever the current Hydration Day's Progress. A sleep time at or before wake time means
    * the window runs past midnight.
    */
   fun nextReminderAt(now: Instant, zone: ZoneId, progressMl: Int, goalMl: Int, settings: Settings): Instant? {
-    val day = HydrationDayResolver.resolve(now, zone, settings.wakeTime)
-    val sleepAt = sleepAt(day, zone, settings)
-    if (now >= sleepAt) return firstReminderOfNextDay(now, zone, settings)
+    val hydrationDay = HydrationDayResolver.resolve(now, zone, settings.wakeTime)
+    val sleepAt = sleepAt(hydrationDay, zone, settings)
+    if (now >= sleepAt) return firstReminderOfNextHydrationDay(now, zone, settings)
     if (isGoalReached(progressMl, goalMl)) return null
 
     if (settings.reminderMode == ReminderMode.INTERVAL) {
-      // Grid anchored at today's wake time: wake + k·N, first slot strictly after now.
-      val wakeAt = day.atTime(settings.wakeTime).atZone(zone).toInstant()
+      // Grid anchored at the current Hydration Day's wake time: wake + k·N, first slot strictly after now.
+      val wakeAt = hydrationDay.atTime(settings.wakeTime).atZone(zone).toInstant()
       val step = Duration.ofMinutes(settings.intervalMinutes.coerceAtLeast(1).toLong())
       val k = Duration.between(wakeAt, now).toMillis() / step.toMillis() + 1 // Duration÷Duration is API 31
       return (wakeAt + step.multipliedBy(k)).takeIf { it < sleepAt }
@@ -42,21 +42,21 @@ object ReminderPlanner {
     return (now + gap).takeIf { it < sleepAt }
   }
 
-  /** Snooze: now + 15 min, or the next day's first Reminder when that would land at/after sleep time. */
+  /** Snooze: now + 15 min, or the next Hydration Day's first Reminder when that would land at/after sleep time. */
   fun snoozeUntil(now: Instant, zone: ZoneId, settings: Settings): Instant =
-    (now + SNOOZE).takeIf { isInsideAwakeWindow(it, zone, settings) } ?: firstReminderOfNextDay(now, zone, settings)
+    (now + SNOOZE).takeIf { isInsideAwakeWindow(it, zone, settings) } ?: firstReminderOfNextHydrationDay(now, zone, settings)
 
   /** Next Hydration Day's wake time + 30 min; the scheduler's fallback so the daily chain never breaks. */
-  fun firstReminderOfNextDay(now: Instant, zone: ZoneId, settings: Settings): Instant =
+  fun firstReminderOfNextHydrationDay(now: Instant, zone: ZoneId, settings: Settings): Instant =
     HydrationDayResolver.resolve(now, zone, settings.wakeTime).plusDays(1).atTime(settings.wakeTime).atZone(zone).toInstant() +
       FIRST_AFTER_WAKE
 
-  /** True between today's wake time (inclusive) and sleep time (exclusive). */
+  /** True between the current Hydration Day's wake time (inclusive) and sleep time (exclusive). */
   fun isInsideAwakeWindow(now: Instant, zone: ZoneId, settings: Settings): Boolean =
     now < sleepAt(HydrationDayResolver.resolve(now, zone, settings.wakeTime), zone, settings)
 
-  private fun sleepAt(day: LocalDate, zone: ZoneId, settings: Settings): Instant {
-    val sleepDate = if (settings.sleepTime > settings.wakeTime) day else day.plusDays(1)
+  private fun sleepAt(hydrationDay: LocalDate, zone: ZoneId, settings: Settings): Instant {
+    val sleepDate = if (settings.sleepTime > settings.wakeTime) hydrationDay else hydrationDay.plusDays(1)
     return sleepDate.atTime(settings.sleepTime).atZone(zone).toInstant()
   }
 }

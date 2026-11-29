@@ -10,9 +10,16 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.testing.unit.hasRunCallbackClickAction
 import androidx.glance.appwidget.testing.unit.isLinearProgressIndicator
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
+import androidx.glance.layout.EmittableBox
+import androidx.glance.layout.EmittableSpacer
+import androidx.glance.testing.GlanceNodeMatcher
+import androidx.glance.testing.unit.MappedNode
+import androidx.glance.testing.unit.hasAnyDescendant
 import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasStartActivityClickAction
 import androidx.glance.testing.unit.hasText
+import androidx.glance.text.EmittableText
+import androidx.glance.unit.Dimension
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.ahmedtaha.hydrate.MainActivity
@@ -145,6 +152,39 @@ class WaterWidgetTest {
         )
       )
       .assertExists()
+  }
+
+  @Test
+  fun widget_allowsTwoLineWrappingAndEnforces48dpButtonFloor() = runGlanceAppWidgetUnitTest {
+    setContext(context)
+    provideComposable {
+      GlanceTheme {
+        WaterWidgetContent(
+          state = WaterWidgetState(progressMl = 1250, goalMl = 2500, quickAmountsMl = listOf(250, 500, 750), unit = VolumeUnit.ML),
+          showAllQuickAmounts = true,
+        )
+      }
+    }
+
+    val twoLineText =
+      GlanceNodeMatcher<MappedNode>("EmittableText with maxLines == 2") { node ->
+        (node.value.emittable as? EmittableText)?.maxLines == 2
+      }
+    val minHeight48Spacer =
+      GlanceNodeMatcher<MappedNode>("EmittableSpacer with height >= 48dp") { node ->
+        val spacer = node.value.emittable as? EmittableSpacer ?: return@GlanceNodeMatcher false
+        spacer.modifier.any { mod ->
+          (mod as? androidx.glance.layout.HeightModifier)?.height.let { it is Dimension.Dp && it.dp.value >= 48f }
+        }
+      }
+    val touchBox =
+      GlanceNodeMatcher<MappedNode>("EmittableBox enclosing 48dp floor and 2-line label") { node ->
+        node.value.emittable is EmittableBox
+      }
+
+    onNode(hasText("1,250 / 2,500 ml") and twoLineText).assertExists()
+    onNode(hasText("+250") and twoLineText).assertExists()
+    onNode(touchBox and hasContentDescription("Add 250 millilitres") and hasAnyDescendant(minHeight48Spacer)).assertExists()
   }
 
   @Test

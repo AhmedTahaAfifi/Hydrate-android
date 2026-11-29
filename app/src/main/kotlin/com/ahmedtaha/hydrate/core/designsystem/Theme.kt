@@ -16,7 +16,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.ahmedtaha.hydrate.settings.VolumeUnit
 
-private val LightColorScheme =
+internal val LightColorScheme =
   lightColorScheme(
     primary = primaryLight,
     onPrimary = onPrimaryLight,
@@ -45,7 +45,7 @@ private val LightColorScheme =
     surfaceContainerHighest = surfaceContainerHighestLight,
   )
 
-private val DarkColorScheme =
+internal val DarkColorScheme =
   darkColorScheme(
     primary = primaryDark,
     onPrimary = onPrimaryDark,
@@ -83,7 +83,7 @@ data class GlassColors(
   val pulse: Color,
 )
 
-private val LightGlassColors =
+internal val LightGlassColors =
   GlassColors(
     water = waterLight,
     waterBack = waterBackLight,
@@ -92,7 +92,7 @@ private val LightGlassColors =
     pulse = goalPulse,
   )
 
-private val DarkGlassColors =
+internal val DarkGlassColors =
   GlassColors(
     water = waterDark,
     waterBack = waterBackDark,
@@ -113,6 +113,7 @@ fun HydrateTheme(
 ) {
   val colorScheme =
     when {
+      // Dynamic colour (Material You) is system-provided, so contrast guarantees apply to LightColorScheme/DarkColorScheme only.
       dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
         val context = LocalContext.current
         if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

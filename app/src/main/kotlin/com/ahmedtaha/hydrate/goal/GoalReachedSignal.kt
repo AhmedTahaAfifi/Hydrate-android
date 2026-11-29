@@ -14,7 +14,7 @@ class GoalReachedSignal @Inject constructor() {
 
   val events: Flow<LocalDate> = channel.receiveAsFlow()
 
-  fun fire(day: LocalDate) {
-    channel.trySend(day)
+  fun fire(hydrationDay: LocalDate) {
+    channel.trySend(hydrationDay)
   }
 }

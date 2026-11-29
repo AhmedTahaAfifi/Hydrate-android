@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 
 /** [nextReminderAt] is the instant handed to AlarmManager, null when none is pending. */
 data class TodayUiState(
-  val today: DayIntakes,
+  val dayIntakes: DayIntakes,
   val quickAmountsMl: List<Int>,
   val nextReminderAt: Instant? = null,
   /** Reminders can't reach the user (off in Settings, or notifications blocked) and the banner wasn't dismissed. */
@@ -58,18 +58,18 @@ constructor(
   private val goalReachedSignal: GoalReachedSignal,
 ) : ViewModel() {
 
-  private val day = repo.currentDayFlow()
+  private val currentHydrationDay = repo.currentHydrationDayFlow()
 
   private val notificationsAllowed = MutableStateFlow(true)
 
   /** Null while loading. */
   @OptIn(ExperimentalCoroutinesApi::class)
   val uiState: StateFlow<TodayUiState?> =
-    day
-      .flatMapLatest { d -> repo.observe(d).onStart { repo.ensureDayRecord(d) } }
-      .combine(combine(settings.settings, notificationsAllowed, ::Pair)) { today, (s, allowed) ->
+    currentHydrationDay
+      .flatMapLatest { hydrationDay -> repo.observe(hydrationDay).onStart { repo.ensureDayRecord(hydrationDay) } }
+      .combine(combine(settings.settings, notificationsAllowed, ::Pair)) { dayIntakes, (s, allowed) ->
         TodayUiState(
-          today,
+          dayIntakes,
           s.quickAmountsMl,
           showRemindersOffBanner = !s.remindersBannerDismissed && (!s.remindersEnabled || !allowed),
         )
@@ -81,14 +81,14 @@ constructor(
 
   /**
    * A goal edit in Settings that reaches the goal waits in [GoalReachedSignal] until Today collects,
-   * then celebrates only if that day is still today and still Goal Reached (the user may have raised
-   * the goal again, or a wake-time change may have moved today).
+   * then celebrates only if that Hydration Day is still current and still Goal Reached (the user may have raised
+   * the goal again, or a wake-time change may have moved the current Hydration Day).
    */
   val events: Flow<TodayEvent> =
     merge(
       _events.receiveAsFlow(),
       goalReachedSignal.events
-        .filter { day -> day == repo.currentDay() && repo.observe(day).first().goalReached }
+        .filter { hydrationDay -> hydrationDay == repo.currentHydrationDay() && repo.observe(hydrationDay).first().goalReached }
         .map { TodayEvent.GoalReached },
     )
 

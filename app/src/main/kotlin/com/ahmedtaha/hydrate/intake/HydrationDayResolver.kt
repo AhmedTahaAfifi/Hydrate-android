@@ -7,7 +7,7 @@ import java.time.ZoneId
 
 /**
  * Hydration Day (CONTEXT.md, ADR-0003): runs from one wake time to the next, so an Intake at
- * 00:30 with a 07:00 wake time still belongs to the previous date's day.
+ * 00:30 with a 07:00 wake time still belongs to the previous Hydration Day.
  */
 object HydrationDayResolver {
   fun resolve(at: Instant, zone: ZoneId, wakeTime: LocalTime): LocalDate {

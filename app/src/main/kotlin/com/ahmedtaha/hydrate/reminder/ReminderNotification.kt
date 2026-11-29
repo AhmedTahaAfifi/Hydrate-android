@@ -98,7 +98,7 @@ fun postAddedConfirmation(context: Context, amountMl: Int, unit: VolumeUnit) {
   notifyIfAllowed(context, REMINDER_NOTIFICATION_ID, notification)
 }
 
-/** Posts a quiet confirmation when today's Progress first meets the Daily Goal. */
+/** Posts a quiet confirmation when the current Hydration Day's Progress first meets the Daily Goal. */
 fun postGoalReached(context: Context) {
   val notification =
     NotificationCompat.Builder(context, GOAL_REACHED_CHANNEL)

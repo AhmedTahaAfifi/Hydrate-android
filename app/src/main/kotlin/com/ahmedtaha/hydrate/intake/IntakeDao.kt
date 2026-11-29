@@ -14,9 +14,9 @@ interface IntakeDao {
 
   @Query("SELECT * FROM intake WHERE id = :id") suspend fun get(id: Long): IntakeEntity?
 
-  @Query("SELECT * FROM intake WHERE hydrationDay = :day ORDER BY recordedAt DESC")
-  fun observeDay(day: Long): Flow<List<IntakeEntity>>
+  @Query("SELECT * FROM intake WHERE hydrationDay = :hydrationDay ORDER BY recordedAt DESC")
+  fun observeHydrationDay(hydrationDay: Long): Flow<List<IntakeEntity>>
 
-  @Query("SELECT COALESCE(SUM(amountMl), 0) FROM intake WHERE hydrationDay = :day")
-  suspend fun progress(day: Long): Int
+  @Query("SELECT COALESCE(SUM(amountMl), 0) FROM intake WHERE hydrationDay = :hydrationDay")
+  suspend fun progress(hydrationDay: Long): Int
 }

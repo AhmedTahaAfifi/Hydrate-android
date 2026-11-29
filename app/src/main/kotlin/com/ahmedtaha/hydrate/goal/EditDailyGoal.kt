@@ -24,29 +24,29 @@ constructor(
   private val goalReachedSignal: GoalReachedSignal,
 ) {
   /**
-   * Updates today's Day Record and the Daily Goal setting (DESIGN.md §2.1).
-   * Past Day Records are untouched; fires [GoalReachedSignal] if today crosses into Goal Reached.
+   * Updates the current Hydration Day's Day Record and the Daily Goal setting (DESIGN.md §2.1).
+   * Past Day Records are untouched; fires [GoalReachedSignal] if the current Hydration Day crosses into Goal Reached.
    */
   suspend operator fun invoke(goalMl: Int): EditGoalResult {
     require(goalMl in VALID_GOAL_ML) { "goal out of range: $goalMl" }
     // One edit at a time: the Room write and the DataStore write can't share a transaction, so
     // overlapping edits could otherwise leave the Day Record and the setting on different values.
     return LOCK.withLock {
-      val today = repo.currentDay()
-      val dayEpoch = today.toEpochDay()
+      val hydrationDay = repo.currentHydrationDay()
+      val hydrationDayEpoch = hydrationDay.toEpochDay()
       val goalReached =
         db.withTransaction {
-          repo.ensureDayRecord(today)
-          val old = checkNotNull(dayRecordDao.get(dayEpoch)) { "missing DayRecord for $today" }.goalMl
-          val progress = intakeDao.progress(dayEpoch)
-          dayRecordDao.updateGoal(dayEpoch, goalMl)
+          repo.ensureDayRecord(hydrationDay)
+          val old = checkNotNull(dayRecordDao.get(hydrationDayEpoch)) { "missing DayRecord for $hydrationDay" }.goalMl
+          val progress = intakeDao.progress(hydrationDayEpoch)
+          dayRecordDao.updateGoal(hydrationDayEpoch, goalMl)
           !isGoalReached(progress, old) && isGoalReached(progress, goalMl)
         }
       settings.setDailyGoalMl(goalMl)
       scheduler.reschedule()
       if (goalReached) {
         scheduler.onGoalReached()
-        goalReachedSignal.fire(today)
+        goalReachedSignal.fire(hydrationDay)
       }
       EditGoalResult(goalReached)
     }

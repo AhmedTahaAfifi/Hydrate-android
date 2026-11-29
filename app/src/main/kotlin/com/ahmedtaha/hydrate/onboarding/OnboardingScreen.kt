@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,12 +32,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ahmedtaha.hydrate.R
+import com.ahmedtaha.hydrate.core.designsystem.ActionButtonRow
 import com.ahmedtaha.hydrate.core.designsystem.ChipGroup
 import com.ahmedtaha.hydrate.core.designsystem.HydrateTheme
 import com.ahmedtaha.hydrate.core.designsystem.LocalVolumeUnit
@@ -189,22 +191,28 @@ private fun StepLayout(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        Text(stringResource(state.step.title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold)
+        Text(
+          stringResource(state.step.title),
+          style = MaterialTheme.typography.headlineMedium,
+          fontWeight = FontWeight.ExtraBold,
+          modifier = Modifier.semantics { heading() },
+        )
         Text(stringResource(state.step.body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         fields()
       }
-      Row(
-        Modifier.fillMaxWidth().padding(top = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        TextButton(onClick = onSkip, enabled = !state.finishing, modifier = Modifier.heightIn(min = 48.dp)) {
-          Text(stringResource(R.string.onboarding_skip))
-        }
-        Button(onClick = onPrimary, enabled = primaryEnabled, modifier = Modifier.heightIn(min = 48.dp)) {
-          Text(stringResource(state.step.primary))
-        }
-      }
+      ActionButtonRow(
+        modifier = Modifier.padding(top = 16.dp),
+        secondary = {
+          TextButton(onClick = onSkip, enabled = !state.finishing, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.onboarding_skip))
+          }
+        },
+        primary = {
+          Button(onClick = onPrimary, enabled = primaryEnabled, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(state.step.primary))
+          }
+        },
+      )
     }
   }
 }
