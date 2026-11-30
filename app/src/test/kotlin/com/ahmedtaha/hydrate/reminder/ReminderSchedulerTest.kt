@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -278,6 +279,38 @@ class ReminderSchedulerTest {
     scheduler.reschedule()
 
     assertTrue(notifications.allNotifications.none { it.channelId == "goal_reached" })
+  }
+
+  @Test
+  fun appStart_keepsPendingReminderInsteadOfPushingItBack() = runTest {
+    scheduler.reschedule()
+    val armed = checkNotNull(scheduler.nextReminderAt.value)
+
+    // App reopened 10 minutes later in a fresh process: same Reminder, not now + a new gap.
+    now = now.plusSeconds(600)
+    val restarted = ReminderScheduler(context, repo, db.intakeDao(), db.dayRecordDao(), settings, clock)
+    followUntilArmed(restarted)
+
+    assertEquals(armed, restarted.nextReminderAt.value)
+    assertEquals(armed.toEpochMilli(), alarms.scheduledAlarms.single().triggerAtTime)
+  }
+
+  @Test
+  fun appStart_pendingReminderAlreadyPast_replans() = runTest {
+    scheduler.reschedule()
+    val armed = checkNotNull(scheduler.nextReminderAt.value)
+
+    now = armed.plusSeconds(60) // alarm lost (e.g. force-stop) and its time has passed
+    val restarted = ReminderScheduler(context, repo, db.intakeDao(), db.dayRecordDao(), settings, clock)
+    followUntilArmed(restarted)
+
+    assertTrue(checkNotNull(restarted.nextReminderAt.value) > now)
+  }
+
+  private suspend fun followUntilArmed(s: ReminderScheduler) = coroutineScope {
+    val follower = launch(Dispatchers.Default) { s.followSettings() }
+    withContext(Dispatchers.Default) { withTimeout(5_000) { while (s.nextReminderAt.value == null) delay(20) } }
+    follower.cancel()
   }
 
   private fun at(local: String): Instant = LocalDateTime.parse(local).atZone(dubai).toInstant()

@@ -37,6 +37,9 @@ constructor(
 ) {
   private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
+  // The armed instant survives process death so app start can keep it (not settings: writing there re-triggers followSettings).
+  private val prefs = context.getSharedPreferences("reminder_scheduler", Context.MODE_PRIVATE)
+
   // ponytail: in memory only; app start reschedules, which repopulates it after process death.
   private val next = MutableStateFlow<Instant?>(null)
 
@@ -94,12 +97,23 @@ constructor(
     } else {
       alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(), alarmIntent())
     }
+    prefs.edit().apply { if (at == null) remove(KEY_NEXT_AT) else putLong(KEY_NEXT_AT, at.toEpochMilli()) }.apply()
     next.value = at
   }
 
-  /** App start and every settings change; suspends while collecting, so run it in a lifecycle scope. */
+  /**
+   * App start and every settings change; suspends while collecting, so run it in a lifecycle scope.
+   * The first emission is app start: it keeps a still-future Reminder (re-arming it, in case a force-stop
+   * dropped the alarm) instead of restarting the Paced gap from now on every open.
+   */
   suspend fun followSettings() {
-    settings.settings.distinctUntilChanged().collect { reschedule() }
+    var appStart = true
+    settings.settings.distinctUntilChanged().collect {
+      val pending = prefs.getLong(KEY_NEXT_AT, 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+      if (appStart && it.onboarded && it.remindersEnabled && pending != null && pending > clock.instant()) arm(pending)
+      else reschedule()
+      appStart = false
+    }
   }
 
   private suspend fun plan(s: Settings): Instant? {
@@ -128,5 +142,6 @@ constructor(
 
   private companion object {
     const val REQUEST_CODE = 1
+    const val KEY_NEXT_AT = "next_at_epoch_ms"
   }
 }
