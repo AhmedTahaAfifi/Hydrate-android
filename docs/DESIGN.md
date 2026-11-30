@@ -71,7 +71,7 @@ flowchart LR
 
 **Reminder fires**: AlarmReceiver → check still inside Awake Window and not Goal Reached → post notification with actions **+{default Quick Amount}** and **Snooze 15 min** → schedule next.
 
-**Reschedule triggers**: Intake recorded/deleted, Snooze, settings change, `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, app start. Exactly one pending alarm at any time (ADR-0004).
+**Reschedule triggers**: Intake recorded/deleted, Snooze, settings change, `BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`, app start (keeps and re-arms a still-future Reminder rather than replanning from now). Exactly one pending alarm at any time (ADR-0004).
 
 **Goal source (single rule)**: anything that compares Progress to a goal — Today screen, Goal Reached, Streak, History, *and* ReminderPlanner — uses the `goalMl` of the current Hydration Day's Day Record, never the Daily Goal setting directly. Settings supplies only the *default* for a new Day Record.
 - Day Record creation is lazy and shared: whoever first needs today's goal (Record Intake, a reschedule trigger, opening Today) calls `ensureDayRecord(hydrationDay)`, which inserts `goalMl = current Daily Goal` if none exists. So a morning Reminder before any Intake still has a goal.
